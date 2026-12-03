@@ -284,14 +284,14 @@ html,body{max-width:100%;overflow-x:hidden}
   html,body{background:#fff!important}
   :root{padding:0}
   body *{visibility:hidden}
-  #qdoc,#qdoc *,#idoc,#idoc *,#cdoc,#cdoc *,#sdoc,#sdoc *{visibility:visible}
+  #qdoc,#qdoc *,#idoc,#idoc *,#cdoc,#cdoc *,#sdoc,#sdoc *,#rdoc,#rdoc *{visibility:visible}
   body.rprint #reportsView,body.rprint #reportsView *{visibility:visible}
   body.rprint #reportsView{position:absolute;left:0;top:0;width:100%;display:grid;gap:12px}
   body.rprint .noprint,body.rprint #reportsView > header{display:none!important}
   body.rprint .ptitle{display:block;margin:0;font-family:var(--display)}
   body.rprint .panel,body.rprint .kpi{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   body.rprint .tablewrap{overflow:visible}
-  #qdoc,#idoc,#cdoc,#sdoc{position:absolute;left:0;top:0;width:100%;min-height:0;box-shadow:none;padding:0}
+  #qdoc,#idoc,#cdoc,#sdoc,#rdoc{position:absolute;left:0;top:0;width:100%;min-height:0;box-shadow:none;padding:0}
   .docwrap{overflow:visible}
 }
 .check{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);font-weight:500;cursor:pointer}
@@ -396,6 +396,13 @@ input:disabled{opacity:.7}
 #vBody .jcform #jcDesc{grid-column:1 / -1}
 #vBody .jcform button{grid-column:auto}
 .ptitle{display:none}
+.qdoc .ramt{display:grid;grid-template-columns:auto 1fr;gap:4px 18px;align-items:center;border:1.5px solid #111;padding:14px 16px;margin:4px 0 16px}
+.qdoc .ramt .lbl{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#444}
+.qdoc .ramt .fig{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}
+.qdoc .ramt .words{grid-column:1 / -1;font-style:italic;font-size:12.5px;border-top:1px solid #ddd;padding-top:8px}
+.qdoc .rsign{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:28px;font-size:11.5px}
+.qdoc .rsign div{border-top:1px solid #111;padding-top:6px}
+#rdoc{position:relative}
 .menubtns{display:inline-flex;gap:6px;align-items:center;padding-left:8px;margin-left:2px;border-left:1px solid var(--line)}
 .menubtns button::before{content:"";display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:-2px;background:currentColor;
   -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v12'/%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3Cpath d='M5 21h14'/%3E%3C/svg%3E") center/contain no-repeat;
@@ -1099,6 +1106,17 @@ input:disabled{opacity:.7}
         <button type="button" class="primary" id="sdPrint">Download statement (PDF)</button>
       </div>
       <div class="docwrap"><div class="qdoc" id="sdoc"></div></div>
+    </div>
+
+    <!-- Receipt for one payment -->
+    <div class="view" id="rDocView" hidden>
+      <div class="docbar">
+        <button type="button" id="rdBack">← Back to invoice</button>
+        <span style="flex:1"></span>
+        <button type="button" class="printbtn" id="rdPrint2">Print</button>
+        <button type="button" class="primary" id="rdPrint">Download receipt (PDF)</button>
+      </div>
+      <div class="docwrap"><div class="qdoc" id="rdoc"></div></div>
     </div>
   </div><!-- /invoicesView -->
 
@@ -2703,7 +2721,7 @@ input:disabled{opacity:.7}
   const invBalance = i => Math.round((Number(i.total) - invPaid(i))*100)/100;
   const invQuote = i => quotes.find(q=>q.id===i.quote_id) || {};
   const canStatement = i => i.status==="current" && invPaid(i) > 0.005 && invBalance(i) > 0.005;
-  function showIList(){ $("iListView").hidden=false; $("iEditView").hidden=true; $("iDocView").hidden=true; $("sDocView").hidden=true; docInvId=null; iAmendingId=null; }
+  function showIList(){ $("iListView").hidden=false; $("iEditView").hidden=true; $("iDocView").hidden=true; $("sDocView").hidden=true; $("rDocView").hidden=true; docInvId=null; iAmendingId=null; }
 
   function renderInvoices(){
     const q = $("iSearch").value.trim().toLowerCase();
@@ -2749,7 +2767,7 @@ input:disabled{opacity:.7}
   function showInvoice(id, quiet){
     const i = invoices.find(x=>x.id===id); if(!i) return;
     docInvId = id;
-    $("iListView").hidden = true; $("iEditView").hidden = true; $("sDocView").hidden = true; $("iDocView").hidden = false;
+    $("iListView").hidden = true; $("iEditView").hidden = true; $("sDocView").hidden = true; $("rDocView").hidden = true; $("iDocView").hidden = false;
     const q = invQuote(i), c = clientById(i.client_id)||{}, b = invBooking(i);
     const paid = invPaid(i), bal = Math.round((Number(i.total)-paid)*100)/100;
     const revs = invoices.filter(x=>x.invoice_no===i.invoice_no).sort((a,b)=>a.revision-b.revision);
@@ -2792,7 +2810,7 @@ input:disabled{opacity:.7}
     $("payAmt").value = ""; $("payRef").value = ""; $("payDate").value = todayISO();
     $("payNote").textContent = b ? `Paid to date P ${qm(paid)} · balance due P ${qm(Math.max(0,bal))}${bal < -0.005 ? ` · overpaid by P ${qm(-bal)}` : ""}` : "";
     const pays = b ? payments.filter(p=>p.booking_id===b.id) : [];
-    $("payList").innerHTML = pays.map(p=>`<div class="pr"><span>${nice(p.paid_on,{day:"numeric",month:"short",year:"numeric"})}</span><span>${esc(p.method||"Payment")}${p.reference?` · ${esc(p.reference)}`:""}</span><span class="a">${Number(p.amount)<0?"−":""}P ${qm(Math.abs(Number(p.amount)))}</span><button type="button" class="ghost" data-rmpay="${esc(p.id)}" aria-label="Remove payment">✕</button></div>`).join("");
+    $("payList").innerHTML = pays.map(p=>`<div class="pr"><span>${nice(p.paid_on,{day:"numeric",month:"short",year:"numeric"})}</span><span>${esc(p.method||"Payment")}${p.reference?` · ${esc(p.reference)}`:""}</span><span class="a">${Number(p.amount)<0?"−":""}P ${qm(Math.abs(Number(p.amount)))}</span>${p.receipt_no?`<button type="button" data-receipt="${esc(p.id)}" title="Receipt ${esc(p.receipt_no)}">Receipt</button>`:""}<button type="button" class="ghost" data-rmpay="${esc(p.id)}" aria-label="Remove payment">✕</button></div>`).join("");
     if(!quiet) window.scrollTo(0,0);
   }
   $("payForm").addEventListener("submit", async e=>{
@@ -2804,9 +2822,13 @@ input:disabled{opacity:.7}
     const r = await sb.from("payments").insert({booking_id:i.booking_id, paid_on:$("payDate").value || todayISO(), amount:amt,
       method:$("payMethod").value, reference:$("payRef").value.trim() || null});
     $("paySave").disabled = false;
-    toast(r.error ? "Couldn't save: "+r.error.message : `Payment of ${pula(amt)} recorded`); if(!r.error){ await loadAll(); showInvoice(i.id, true); }
+    if(r.error){ toast("Couldn't save: "+r.error.message); return; }
+    await loadAll(); showInvoice(i.id, true);
+    const np = payments.filter(p=>p.booking_id===i.booking_id && p.receipt_no).sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)))[0];
+    toast(np ? `Payment of P ${qm(amt)} recorded · receipt ${np.receipt_no} ready (tap Receipt)` : `Payment of P ${qm(amt)} recorded`);
   });
   $("payList").addEventListener("click", async e=>{
+    const rc = e.target.closest("[data-receipt]"); if(rc){ showReceipt(rc.dataset.receipt); return; }
     const x = e.target.closest("[data-rmpay]"); if(!x) return;
     const p = payments.find(y=>y.id===x.dataset.rmpay); if(!p) return;
     if(!confirm(`Remove the ${pula(Math.abs(Number(p.amount)))} payment of ${nice(p.paid_on,{day:"numeric",month:"short",year:"numeric"})}?`)) return;
@@ -2814,11 +2836,66 @@ input:disabled{opacity:.7}
     toast(r.error ? "Couldn't remove: "+r.error.message : "Payment removed"); if(!r.error){ await loadAll(); if(docInvId) showInvoice(docInvId, true); }
   });
 
+  // ---- receipt for one payment ----
+  function pulaWords(n){
+    const ones = ["","one","two","three","four","five","six","seven","eight","nine","ten","eleven","twelve","thirteen","fourteen","fifteen","sixteen","seventeen","eighteen","nineteen"];
+    const tens = ["","","twenty","thirty","forty","fifty","sixty","seventy","eighty","ninety"];
+    const under1000 = x => { let w = []; if(x>=100){ w.push(ones[Math.floor(x/100)]+" hundred"); x%=100; if(x) w.push("and"); }
+      if(x>=20){ w.push(tens[Math.floor(x/10)] + (x%10?"-"+ones[x%10]:"")); } else if(x) w.push(ones[x]); return w.join(" "); };
+    const words = x => { if(x===0) return "zero"; const parts=[]; const scales=[[1e9,"billion"],[1e6,"million"],[1e3,"thousand"]];
+      for(const [v,name] of scales){ if(x>=v){ parts.push(under1000(Math.floor(x/v))+" "+name); x%=v; } }
+      if(x){ if(parts.length && x<100) parts.push("and"); parts.push(under1000(x)); } return parts.join(" "); };
+    const pula = Math.floor(Math.abs(n)+1e-9), thebe = Math.round((Math.abs(n)-pula)*100);
+    let s = words(pula) + " Pula"; if(thebe) s += " and " + words(thebe) + " thebe";
+    return s.charAt(0).toUpperCase() + s.slice(1) + " only";
+  }
+  let docReceiptId = null;
+  function showReceipt(id){
+    const p = payments.find(x=>x.id===id); if(!p) return;
+    docReceiptId = id;
+    const b = bookings.find(x=>x.id===p.booking_id) || {};
+    const inv = invoices.find(x=>x.booking_id===p.booking_id && x.status==="current");
+    const q = quotes.find(x=>x.id===(inv?.quote_id || b.quoteId)) || {};
+    const c = clientById(inv?.client_id || q.client_id || b.clientId) || {};
+    const total = inv ? Number(inv.total) : Number(b.total||q.total||0);
+    const ordered = payments.filter(x=>x.booking_id===p.booking_id).sort((a,z)=>a.paid_on.localeCompare(z.paid_on) || String(a.created_at).localeCompare(String(z.created_at)));
+    const upto = ordered.slice(0, ordered.findIndex(x=>x.id===p.id)+1).reduce((a,x)=>a+Number(x.amount),0);
+    const bal = Math.round((total - upto)*100)/100;
+    const fd = d => d ? d.replace(/-/g,"/") : "";
+    const method = p.method && !/^(Opening balance|Adjustment)$/.test(p.method) ? p.method : "—";
+    $("iListView").hidden = true; $("iEditView").hidden = true; $("iDocView").hidden = true; $("sDocView").hidden = true; $("rDocView").hidden = false;
+    $("rdoc").innerHTML = (bal <= 0.005 && total > 0 ? `<div class="paidstamp" aria-label="Paid in full"><div class="w">PAID</div><div class="d">IN FULL</div></div>` : "") + `
+      <div class="qtop"><img src="logo.png" alt="Base Bush Lounge">
+        <div class="qno"><h2>RECEIPT NO: ${esc(p.receipt_no||"")}</h2>
+          <div>DATE RECEIVED: ${fd(p.paid_on)}</div>${inv?`<div><b>INVOICE: ${esc(inv.invoice_no)}</b></div>`:""}${q.quote_no?`<div><b>QUOTE REF: ${esc(q.quote_no)}</b></div>`:""}</div></div>
+      <div class="parties">
+        <div><b>Base Bush Lounge</b><br>Mokolodi, Gaborone, Botswana<br>Tel: ${BBL_TEL}<br>Email: ${BBL_EMAIL}<br>www.basebushlounge.com</div>
+        <div><b>Received from: ${esc(c.company||c.name||b.client||"")}</b>${c.company && c.name && c.company!==c.name ? `<br>Attn: ${esc(c.name)}` : ""}${c.phone?`<br>Tel: ${esc(c.phone)}`:""}${c.email?`<br>Email: ${esc(c.email)}`:""}</div></div>
+      <div class="ramt"><span class="lbl">Amount received</span><span class="fig">P ${qm(p.amount)}</span><span class="words">${esc(pulaWords(Number(p.amount)))}</span></div>
+      <table class="evt"><thead><tr><th>Payment method</th><th>Reference</th><th>For</th><th>Event date</th></tr></thead>
+        <tbody><tr><td>${esc(method)}</td><td>${esc(p.reference && !/^(Paid to date|Opening)/i.test(p.reference) ? p.reference : "—")}</td>
+          <td>${esc(q.event_type || b.type || "Booking")}${q.area||b.area?` · ${esc(areaName(q.area||b.area))}`:""}</td><td>${esc(b.start ? qDates({start_date:b.start, end_date:b.end}) : (q.start_date ? qDates(q) : "—"))}</td></tr></tbody></table>
+      <table class="stmt"><tbody>
+        <tr><td>${inv?`Invoice ${esc(inv.invoice_no)} total`:"Booking total"}</td><td class="r">P ${qm(total)}</td></tr>
+        <tr><td>Paid to date (including this receipt)</td><td class="r">P ${qm(upto)}</td></tr></tbody>
+        <tfoot><tr><td>${bal <= 0.005 ? "Balance — paid in full" : "Balance still due"}</td><td class="r">P ${qm(Math.max(0,bal))}</td></tr></tfoot></table>
+      <div class="rsign"><div>Received by: <b>${esc(p.received_by || "")}</b></div><div>Signature</div></div>
+      <p style="font-size:11px;color:#555;margin-top:18px">Thank you for your payment. Please keep this receipt for your records.</p>
+      ${DOC_FOOT}`;
+    document.title = `Receipt ${p.receipt_no} · Base Bush Lounge`;
+    window.scrollTo(0,0);
+  }
+  $("rdBack").onclick = ()=>{ if(docInvId) showInvoice(docInvId); else showIList(); };
+  $("rdPrint2").onclick = ()=>window.print();
+  $("rdPrint").onclick = e=>{ const p = payments.find(x=>x.id===docReceiptId); if(!p) return;
+    const b = bookings.find(x=>x.id===p.booking_id) || {};
+    savePdf($("rdoc"), `Receipt ${fileSafe(p.receipt_no)} - ${fileSafe(b.client||"")}.pdf`, e.currentTarget); };
+
   // ---- statement of account (deposit paid, balance outstanding) ----
   function showStatement(id, quiet){
     const i = invoices.find(x=>x.id===id); if(!i) return;
     docInvId = id;
-    $("iListView").hidden = true; $("iEditView").hidden = true; $("iDocView").hidden = true; $("sDocView").hidden = false;
+    $("iListView").hidden = true; $("iEditView").hidden = true; $("iDocView").hidden = true; $("rDocView").hidden = true; $("sDocView").hidden = false;
     const q = invQuote(i), c = clientById(i.client_id)||{}, b = invBooking(i);
     const fd = d => d ? d.replace(/-/g,"/") : "";
     const rows = [];
