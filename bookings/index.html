@@ -1061,7 +1061,7 @@ input:disabled{opacity:.7}
     <!-- Walk-in sale editor -->
     <div class="view" id="saleEditView" hidden>
       <header>
-        <div><p class="eyebrow">Walk-in sale</p><h1 id="seTitle">New sale</h1></div>
+        <div><p class="eyebrow">Walk-in sale</p><h1 id="seTitle">New sale</h1><p class="sub" id="seWho"></p></div>
         <button type="button" id="seBack">← Back</button>
       </header>
       <form id="saleForm" novalidate class="view">
@@ -1114,6 +1114,7 @@ input:disabled{opacity:.7}
         <button type="button" class="primary" id="sdocPrint">Download PDF</button>
       </div>
       <div class="docwrap">
+        <p class="hint" id="sdocWho" style="margin:0 0 8px"></p>
         <form class="paybox" id="sPayForm" novalidate>
           <span class="meta"><b>Record a payment</b></span>
           <input type="date" id="sp-date" aria-label="Date paid">
@@ -3020,6 +3021,7 @@ input:disabled{opacity:.7}
     const c = clients.find(x=>x.name.trim().toLowerCase()===n); if(c) sSetClient(c); });
   const salePaid = s => Math.round(payments.filter(p=>p.sale_id===s.id).reduce((a,p)=>a+Number(p.amount),0)*100)/100;
   const saleBal = s => Math.round((Number(s.total) - salePaid(s))*100)/100;
+  const saleWho = s => [s.captured_by ? `Captured by ${s.captured_by}` : "", s.edited_by ? `edited by ${s.edited_by}${s.edited_at ? ` ${nice(s.edited_at.slice(0,10),{day:"numeric",month:"short"})}` : ""}` : ""].filter(Boolean).join(" · ");
   const saleStatus = s => saleBal(s) <= 0.005 && Number(s.total) > 0 ? "paid" : "due";
   function salePriceOptions(){
     const act = prices.filter(x=>x.active!==false);
@@ -3038,14 +3040,14 @@ input:disabled{opacity:.7}
     const empty = `<div class="empty">${q ? "No sales match that search." : sales.length ? "Nothing here." : "No walk-in sales yet. Use “+ New sale” for drinks or other items bought without a quote."}</div>`;
     $("sBody").innerHTML = list.length ? list.map(s=>`<tr class="click" data-viewsale="${esc(s.id)}">
       <td style="white-space:nowrap"><strong>${esc(s.sale_no)}</strong>${s.invoice_no?`<div class="sub2">${esc(s.invoice_no)}</div>`:""}</td>
-      <td>${esc(s.client_name)}${s.client_phone?`<div class="sub2">${esc(s.client_phone)}</div>`:""}</td>
+      <td>${esc(s.client_name)}${s.client_phone?`<div class="sub2">${esc(s.client_phone)}</div>`:""}${s.captured_by?`<div class="sub2">by ${esc(s.captured_by)}${s.edited_by?` · edited by ${esc(s.edited_by)}`:""}</div>`:""}</td>
       <td style="white-space:nowrap">${nice(s.sale_date,{day:"numeric",month:"short",year:"numeric"})}</td>
       <td>${cnt(s)} item${cnt(s)===1?"":"s"}</td><td class="num">${pula(s.total)}</td><td class="num">${saleBal(s)>0.005?pula(saleBal(s)):"—"}</td>
       <td>${pill(s)}</td><td><button type="button" data-viewsale="${esc(s.id)}">View</button></td></tr>`).join("")
       : `<tr><td colspan="8">${empty}</td></tr>`;
     $("sCards").innerHTML = list.length ? list.map(s=>`<div class="bcard" data-viewsale="${esc(s.id)}" style="cursor:pointer">
       <div class="top"><strong>${esc(s.sale_no)} · ${esc(s.client_name)}</strong>${pill(s)}</div>
-      <div class="meta">${nice(s.sale_date,{day:"numeric",month:"short"})} · ${cnt(s)} item${cnt(s)===1?"":"s"} · Total ${pula(s.total)}${saleBal(s)>0.005?` · to pay ${pula(saleBal(s))}`:""}</div></div>`).join("") : empty;
+      <div class="meta">${nice(s.sale_date,{day:"numeric",month:"short"})} · ${cnt(s)} item${cnt(s)===1?"":"s"} · Total ${pula(s.total)}${saleBal(s)>0.005?` · to pay ${pula(saleBal(s))}`:""}${s.captured_by?` · by ${esc(s.captured_by)}`:""}</div></div>`).join("") : empty;
   }
   $("stabs").addEventListener("click", e=>{ const t = e.target.closest("[data-stab]"); if(!t) return; sTab = t.dataset.stab;
     $("stabs").querySelectorAll("[data-stab]").forEach(x=>x.setAttribute("aria-selected", x===t?"true":"false")); renderSales(); });
@@ -3057,6 +3059,7 @@ input:disabled{opacity:.7}
     sEditingId = s?.id || null;
     $("iListView").hidden = true; $("iEditView").hidden = true; $("iDocView").hidden = true; $("sDocView").hidden = true; $("rDocView").hidden = true; $("saleDocView").hidden = true; $("saleEditView").hidden = false;
     $("seTitle").textContent = s ? `Edit ${s.sale_no}` : "New sale";
+    $("seWho").textContent = s ? (saleWho(s) || "Any staff member can edit this sale.") : "";
     sClientOptions(); $("s-saveclient").checked = true;
     $("s-name").value = s?.client_name || ""; $("s-phone").value = s?.client_phone || ""; $("s-email").value = s?.client_email || "";
     sSetClient(s?.client_id ? clientById(s.client_id) : null);
@@ -3157,7 +3160,7 @@ input:disabled{opacity:.7}
     const paid = salePaid(s), bal = saleBal(s), fd = d => d ? d.replace(/-/g,"/") : "";
     const pays = payments.filter(p=>p.sale_id===s.id).sort((a,b)=>a.paid_on.localeCompare(b.paid_on));
     $("sdocInvoice").hidden = !!s.invoice_no || bal <= 0.005;
-    $("sdocDelete").hidden = !isAdmin;
+    $("sdocDelete").hidden = !isAdmin; $("sdocWho").textContent = saleWho(s);
     $("sp-date").value = todayISO(); $("sp-amt").value = bal > 0.005 ? bal : ""; $("sp-ref").value = "";
     $("sp-note").textContent = `Paid P ${qm(paid)} · to pay P ${qm(Math.max(0,bal))}`;
     $("sPayForm").hidden = bal <= 0.005;
