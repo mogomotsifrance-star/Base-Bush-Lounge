@@ -1066,12 +1066,15 @@ input:disabled{opacity:.7}
       </header>
       <form id="saleForm" novalidate class="view">
         <section class="panel"><p class="eyebrow">Client</p><h3>Who is buying</h3>
-          <div class="row">
+          <label>Client<select id="s-client" aria-label="Pick an existing client or add a new one"></select></label>
+          <div class="row" style="margin-top:10px">
             <label>Client name<input id="s-name" list="clientList" autocomplete="off" required placeholder="Name of the person or company"></label>
             <label>Phone (optional)<input id="s-phone" type="tel" autocomplete="off" inputmode="tel"></label>
             <label>Email (optional)<input id="s-email" type="email" autocomplete="off"></label>
             <label>Date<input id="s-date" type="date"></label>
           </div>
+          <label class="check" id="s-savewrap" style="margin-top:10px"><input type="checkbox" id="s-saveclient" checked> Save to the client list</label>
+          <p class="hint" id="sClientHint" hidden></p>
         </section>
         <section class="panel"><p class="eyebrow">Line items</p><h3>What they're buying</h3>
           <div class="items" id="sItems"></div>
@@ -2996,7 +2999,25 @@ input:disabled{opacity:.7}
 
 
   // ================= WALK-IN SALES (no quote) =================
-  let sItems = [], sEditingId = null, docSaleId = null, sTab = "all";
+  let sItems = [], sEditingId = null, docSaleId = null, sTab = "all", sClientId = null;
+  function sClientOptions(){
+    const list = [...clients].sort((a,b)=>a.name.localeCompare(b.name));
+    $("s-client").innerHTML = `<option value="">+ New client (type details below)</option>` +
+      (list.length ? `<optgroup label="Existing clients">${list.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}${c.company&&c.company!==c.name?` · ${esc(c.company)}`:""}${c.phone?` · ${esc(c.phone)}`:""}</option>`).join("")}</optgroup>` : "");
+  }
+  function sSetClient(c){
+    sClientId = c?.id || null; $("s-client").value = sClientId || "";
+    if(c){ $("s-name").value = c.name||""; $("s-phone").value = c.phone||""; $("s-email").value = c.email||""; }
+    $("s-savewrap").hidden = !!sClientId; $("sClientHint").hidden = !sClientId;
+    if(sClientId) $("sClientHint").textContent = "Existing client. New phone or email typed here updates their record.";
+  }
+  $("s-client").addEventListener("change", e=>{
+    const c = clientById(e.target.value);
+    if(c) sSetClient(c); else { sSetClient(null); $("s-name").value = ""; $("s-phone").value = ""; $("s-email").value = ""; $("s-name").focus(); } });
+  $("s-name").addEventListener("input", ()=>{ const cur = clientById(sClientId);
+    if(cur && cur.name.trim().toLowerCase()!==$("s-name").value.trim().toLowerCase()) sSetClient(null); });
+  $("s-name").addEventListener("change", ()=>{ if(sClientId) return; const n = $("s-name").value.trim().toLowerCase();
+    const c = clients.find(x=>x.name.trim().toLowerCase()===n); if(c) sSetClient(c); });
   const salePaid = s => Math.round(payments.filter(p=>p.sale_id===s.id).reduce((a,p)=>a+Number(p.amount),0)*100)/100;
   const saleBal = s => Math.round((Number(s.total) - salePaid(s))*100)/100;
   const saleStatus = s => saleBal(s) <= 0.005 && Number(s.total) > 0 ? "paid" : "due";
@@ -3036,7 +3057,11 @@ input:disabled{opacity:.7}
     sEditingId = s?.id || null;
     $("iListView").hidden = true; $("iEditView").hidden = true; $("iDocView").hidden = true; $("sDocView").hidden = true; $("rDocView").hidden = true; $("saleDocView").hidden = true; $("saleEditView").hidden = false;
     $("seTitle").textContent = s ? `Edit ${s.sale_no}` : "New sale";
+    sClientOptions(); $("s-saveclient").checked = true;
     $("s-name").value = s?.client_name || ""; $("s-phone").value = s?.client_phone || ""; $("s-email").value = s?.client_email || "";
+    sSetClient(s?.client_id ? clientById(s.client_id) : null);
+    if(s?.client_id && !clientById(s.client_id)) sClientId = null;
+    if(s && !s.client_id) $("s-saveclient").checked = false;
     $("s-date").value = s?.sale_date || todayISO(); $("s-vatrate").value = s ? Number(s.vat_rate) : 0; $("s-notes").value = s?.notes || "";
     $("s-ref").value = ""; $("s-paid").value = ""; $("s-due").value = s?.due_date || iso(new Date(Date.now()+7*86400000));
     sItems = (s?.items||[]).map(i=>({qty:Number(i.qty)||0, description:i.description||"", unit_price:Number(i.unit_price)||0}));
@@ -3085,7 +3110,17 @@ input:disabled{opacity:.7}
     if(!items.length){ toast("Add at least one item."); $("s-addprice").focus(); return; }
     const btns = ["sSavePaid","sSaveInvoice","sSaveOnly"].map($); btns.forEach(b=>b.disabled=true);
     try{
-      const row = {client_name:name, client_phone:$("s-phone").value.trim()||null, client_email:$("s-email").value.trim()||null,
+      const phone = $("s-phone").value.trim()||null, email = $("s-email").value.trim()||null;
+      if(sClientId){
+        const c = clientById(sClientId), upd = {};
+        if(phone && phone!==c?.phone) upd.phone = phone; if(email && email!==c?.email) upd.email = email;
+        if(Object.keys(upd).length){ const r = await sb.from("clients").update(upd).eq("id", sClientId); if(r.error) throw r.error; }
+      } else if($("s-saveclient").checked){
+        const ex = clients.find(x=>x.name.trim().toLowerCase()===name.toLowerCase());
+        if(ex) sClientId = ex.id;
+        else { const r = await sb.from("clients").insert({name, phone, email}).select("id").single(); if(r.error) throw r.error; sClientId = r.data.id; }
+      }
+      const row = {client_id:sClientId, client_name:name, client_phone:$("s-phone").value.trim()||null, client_email:$("s-email").value.trim()||null,
         sale_date:$("s-date").value||todayISO(), items, vat_rate:Number($("s-vatrate").value||0), notes:$("s-notes").value.trim()||null};
       const r = sEditingId ? await sb.from("sales").update(row).eq("id", sEditingId).select().single() : await sb.from("sales").insert(row).select().single();
       if(r.error) throw r.error;
