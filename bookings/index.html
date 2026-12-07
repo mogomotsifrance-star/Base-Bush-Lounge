@@ -2256,7 +2256,7 @@ input:disabled{opacity:.7}
     qItems = q ? (q.items||[]).map(i=>({qty:Number(i.qty)||0, description:i.description||"", unit_price:Number(i.unit_price)||0})) : [{qty:1, description:"", unit_price:0}];
     const qi = q && invoices.find(x=>x.quote_id===q.id && x.status==="current");
     $("qInvNote").hidden = !qi;
-    if(qi) $("qInvNote").textContent = `This quote has been invoiced as ${qi.invoice_no}. For items added on the day, amend the invoice instead so the client gets an amended invoice.`;
+    if(qi) $("qInvNote").textContent = `This quote has been invoiced as ${qi.invoice_no}. If you change its items, VAT or discount, saving issues an amended invoice (${qi.invoice_no} revision ${qi.revision+1}) automatically. Anything added to the invoice on its own is kept.`;
     renderItems(); qCheck(); window.scrollTo(0,0);
   }
   function renderItems(){
@@ -2373,8 +2373,12 @@ input:disabled{opacity:.7}
                            : await sb.from("quotes").insert(qLinkBooking ? {...row, booking_id:qLinkBooking} : row).select().single();
       if(r.error) throw r.error;
       qEditingId = r.data.id; qLinkBooking = null;
-      toast(`${r.data.quote_no} saved`);
+      const invBefore = invoices.find(x=>x.quote_id===r.data.id && x.status==="current");
       await loadAll();
+      const invAfter = invoices.find(x=>x.quote_id===r.data.id && x.status==="current");
+      toast(invBefore && invAfter && invAfter.revision > invBefore.revision
+        ? `${r.data.quote_no} saved · amended invoice ${invAfter.invoice_no} revision ${invAfter.revision} issued (new total P ${qm(invAfter.total)})`
+        : `${r.data.quote_no} saved`);
       if(thenView) showDoc(r.data.id); else openQuote(quotes.find(x=>x.id===r.data.id));
     }catch(err){
       if(err?.code==="23P01"){ await loadAll(); qCheck(); toast("Not saved: that slot is already confirmed for another client."); }
