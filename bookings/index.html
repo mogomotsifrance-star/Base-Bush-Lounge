@@ -284,14 +284,14 @@ html,body{max-width:100%;overflow-x:hidden}
   html,body{background:#fff!important}
   :root{padding:0}
   body *{visibility:hidden}
-  #qdoc,#qdoc *,#idoc,#idoc *,#cdoc,#cdoc *,#sdoc,#sdoc *,#rdoc,#rdoc *{visibility:visible}
+  #qdoc,#qdoc *,#idoc,#idoc *,#cdoc,#cdoc *,#sdoc,#sdoc *,#rdoc,#rdoc *,#saledoc,#saledoc *{visibility:visible}
   body.rprint #reportsView,body.rprint #reportsView *{visibility:visible}
   body.rprint #reportsView{position:absolute;left:0;top:0;width:100%;display:grid;gap:12px}
   body.rprint .noprint,body.rprint #reportsView > header{display:none!important}
   body.rprint .ptitle{display:block;margin:0;font-family:var(--display)}
   body.rprint .panel,body.rprint .kpi{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   body.rprint .tablewrap{overflow:visible}
-  #qdoc,#idoc,#cdoc,#sdoc,#rdoc{position:absolute;left:0;top:0;width:100%;min-height:0;box-shadow:none;padding:0}
+  #qdoc,#idoc,#cdoc,#sdoc,#rdoc,#saledoc{position:absolute;left:0;top:0;width:100%;min-height:0;box-shadow:none;padding:0}
   .docwrap{overflow:visible}
 }
 .check{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);font-weight:500;cursor:pointer}
@@ -403,6 +403,7 @@ input:disabled{opacity:.7}
 .qdoc .rsign{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:28px;font-size:11.5px}
 .qdoc .rsign div{border-top:1px solid #111;padding-top:6px}
 #rdoc{position:relative}
+@media screen{#saledoc{position:relative;margin-top:12px}}
 .menubtns{display:inline-flex;gap:6px;align-items:center;padding-left:8px;margin-left:2px;border-left:1px solid var(--line)}
 .menubtns button::before{content:"";display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:-2px;background:currentColor;
   -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v12'/%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3Cpath d='M5 21h14'/%3E%3C/svg%3E") center/contain no-repeat;
@@ -1015,7 +1016,8 @@ input:disabled{opacity:.7}
   <div class="view" id="invoicesView" hidden>
     <div class="view" id="iListView">
       <header>
-        <div><h1>Invoices</h1><p class="sub">Create an invoice from a confirmed quote. Amending issues a new revision under the same invoice number.</p></div>
+        <div><h1>Invoices</h1><p class="sub">Create an invoice from a confirmed quote. Amending issues a new revision under the same invoice number. Walk-in sales (drinks and other items) need no quote.</p></div>
+        <button type="button" class="primary" id="newSaleBtn">+ New sale</button>
       </header>
       <section class="panel list-panel">
         <div class="list-head">
@@ -1036,6 +1038,91 @@ input:disabled{opacity:.7}
         <div class="bcards" id="iCards"></div>
         <p class="hint" id="iReady"></p>
       </section>
+      <section class="panel list-panel" id="salesPanel">
+        <div class="list-head">
+          <div><p class="eyebrow">No quote needed</p><h3>Walk-in sales</h3></div>
+          <div class="tabs" role="tablist" id="stabs">
+            <button type="button" role="tab" data-stab="all" aria-selected="true">All<span class="c" id="sc-all"></span></button>
+            <button type="button" role="tab" data-stab="due" aria-selected="false">To pay<span class="c" id="sc-due"></span></button>
+            <button type="button" role="tab" data-stab="paid" aria-selected="false">Paid<span class="c" id="sc-paid"></span></button>
+          </div>
+        </div>
+        <div class="listtools"><input type="search" id="sSearch" placeholder="Search sale or invoice number, client" aria-label="Search sales"></div>
+        <div class="tablewrap">
+          <table class="btable">
+            <thead><tr><th>Sale</th><th>Client</th><th>Date</th><th>Items</th><th class="num">Total</th><th class="num">Balance</th><th>Status</th><th></th></tr></thead>
+            <tbody id="sBody"></tbody>
+          </table>
+        </div>
+        <div class="bcards" id="sCards"></div>
+      </section>
+    </div>
+
+    <!-- Walk-in sale editor -->
+    <div class="view" id="saleEditView" hidden>
+      <header>
+        <div><p class="eyebrow">Walk-in sale</p><h1 id="seTitle">New sale</h1></div>
+        <button type="button" id="seBack">← Back</button>
+      </header>
+      <form id="saleForm" novalidate class="view">
+        <section class="panel"><p class="eyebrow">Client</p><h3>Who is buying</h3>
+          <div class="row">
+            <label>Client name<input id="s-name" list="clientList" autocomplete="off" required placeholder="Name of the person or company"></label>
+            <label>Phone (optional)<input id="s-phone" type="tel" autocomplete="off" inputmode="tel"></label>
+            <label>Email (optional)<input id="s-email" type="email" autocomplete="off"></label>
+            <label>Date<input id="s-date" type="date"></label>
+          </div>
+        </section>
+        <section class="panel"><p class="eyebrow">Line items</p><h3>What they're buying</h3>
+          <div class="items" id="sItems"></div>
+          <div class="itemtools"><select id="s-addprice" aria-label="Add an item"></select></div>
+          <div class="row" style="margin-top:14px;align-items:start">
+            <label>VAT %<input type="number" id="s-vatrate" min="0" max="100" step="0.5" inputmode="decimal" style="max-width:120px"></label>
+            <div class="qtotals" id="sTotals"></div>
+          </div>
+          <label style="margin-top:12px">Notes (not printed)<textarea id="s-notes" placeholder="Table number, tab name…"></textarea></label>
+        </section>
+        <section class="panel" id="sPayPanel"><p class="eyebrow">Payment</p><h3>Paid now, or pay later?</h3>
+          <div class="row">
+            <label>Paid now with<select id="s-method"><option>Cash</option><option>Card</option><option>EFT</option><option>Orange Money</option><option>MyZaka</option><option>Smega</option><option>Cheque</option></select></label>
+            <label>Reference (optional)<input id="s-ref" autocomplete="off"></label>
+            <label>Amount paid (P)<input id="s-paid" type="number" min="0" step="0.01" inputmode="decimal" class="money"></label>
+            <label>If paying later: due date<input id="s-due" type="date"></label>
+          </div>
+          <p class="hint">“Paid — issue receipt” records the payment and opens the receipt. “Issue invoice” gives the client an invoice to pay later; record their payment on the sale when it comes in.</p>
+        </section>
+        <div class="stickybar">
+          <button type="submit" class="primary" id="sSavePaid">Paid — issue receipt</button>
+          <button type="button" id="sSaveInvoice">Issue invoice (pay later)</button>
+          <button type="button" class="ghost" id="sSaveOnly">Save only</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Walk-in sale document -->
+    <div class="view" id="saleDocView" hidden>
+      <div class="docbar">
+        <button type="button" id="sdocBack">← All invoices &amp; sales</button>
+        <button type="button" id="sdocEdit">Edit</button>
+        <button type="button" id="sdocInvoice" hidden>Issue invoice</button>
+        <button type="button" class="ghost" id="sdocDelete" hidden style="color:var(--danger)">Delete sale</button>
+        <span style="flex:1"></span>
+        <button type="button" class="printbtn" id="sdocPrint2">Print</button>
+        <button type="button" class="primary" id="sdocPrint">Download PDF</button>
+      </div>
+      <div class="docwrap">
+        <form class="paybox" id="sPayForm" novalidate>
+          <span class="meta"><b>Record a payment</b></span>
+          <input type="date" id="sp-date" aria-label="Date paid">
+          <input type="number" id="sp-amt" step="0.01" inputmode="decimal" class="money" placeholder="Amount (P)" aria-label="Amount (P)">
+          <select id="sp-method" aria-label="Payment method"><option>Cash</option><option>Card</option><option>EFT</option><option>Orange Money</option><option>MyZaka</option><option>Smega</option><option>Cheque</option></select>
+          <input id="sp-ref" placeholder="Reference (optional)" aria-label="Reference" style="width:170px">
+          <button type="submit" id="sp-save">Add payment</button>
+          <span class="meta" id="sp-note"></span>
+        </form>
+        <div class="paylist" id="sPayList"></div>
+        <div class="qdoc" id="saledoc"></div>
+      </div>
     </div>
 
     <!-- Amend editor -->
@@ -1217,7 +1304,7 @@ input:disabled{opacity:.7}
   const $ = id => document.getElementById(id);
   const mobile = () => matchMedia("(max-width:860px)").matches;
 
-  let bookings = [], clients = [], staff = [], me = null, isAdmin = false, quotes = [], prices = [], invoices = [], payments = [], jobCosts = [], overheads = [];
+  let bookings = [], clients = [], staff = [], me = null, isAdmin = false, quotes = [], prices = [], invoices = [], payments = [], jobCosts = [], overheads = [], sales = [];
   const now = new Date();
   let view = new Date(now.getFullYear(), now.getMonth(), 1);
   let selected = iso(now);
@@ -1260,7 +1347,7 @@ input:disabled{opacity:.7}
   }
   let rawBookings = [];
   async function loadAll(){
-    const [cb, bb, qb, pb, ib, yb, jb, ob] = await Promise.all([
+    const [cb, bb, qb, pb, ib, yb, jb, ob, sl] = await Promise.all([
       sb.from("clients").select("*").order("name"),
       sb.from("bookings").select("*").order("start_date"),
       sb.from("quotes").select("*").order("created_at", {ascending:false}),
@@ -1268,16 +1355,18 @@ input:disabled{opacity:.7}
       sb.from("invoices").select("*").order("created_at", {ascending:false}),
       sb.from("payments").select("*").order("paid_on"),
       sb.from("job_costs").select("*").order("cost_date"),
-      sb.from("overheads").select("*").order("month")
+      sb.from("overheads").select("*").order("month"),
+      sb.from("sales").select("*").order("created_at", {ascending:false})
     ]);
     if(cb.error || bb.error || qb.error || pb.error || ib.error){ notice("Couldn't load your data. Check your connection and reload."); return; }
-    clients = cb.data; quotes = qb.data; prices = pb.data; invoices = ib.data; payments = yb.error ? [] : (yb.data||[]); jobCosts = jb.error ? [] : (jb.data||[]); overheads = ob.error ? [] : (ob.data||[]); rawBookings = bb.data; bookings = rawBookings.map(mapBooking);
+    clients = cb.data; quotes = qb.data; prices = pb.data; invoices = ib.data; payments = yb.error ? [] : (yb.data||[]); jobCosts = jb.error ? [] : (jb.data||[]); overheads = ob.error ? [] : (ob.data||[]); sales = sl.error ? [] : (sl.data||[]); rawBookings = bb.data; bookings = rawBookings.map(mapBooking);
     notice(""); render(); if(!$("formPanel").hidden) liveCheck();
     if(dayOpen && !$("dayBack").hidden) openDay(dayOpen, true);
     if(viewId && !$("viewPanel").hidden){ const vb = bookings.find(x=>x.id===viewId); if(vb) openView(vb, true); else closeView(); } if(!$("qEditView").hidden) qCheck();
     if(!$("qDocView").hidden && docQuoteId) showDoc(docQuoteId, true);
     if(!$("iDocView").hidden && docInvId) showInvoice(docInvId, true);
     if(!$("sDocView").hidden && docInvId) showStatement(docInvId, true);
+    if(!$("saleDocView").hidden && docSaleId) showSale(docSaleId, true);
   }
   let reloadT; const scheduleReload = ()=>{ clearTimeout(reloadT); reloadT = setTimeout(loadAll, 300); };
   // ---- Airbnb sync (supervisors) ----
@@ -1453,7 +1542,7 @@ input:disabled{opacity:.7}
   $("listSearch").addEventListener("input", renderList);
   $("listWhen").addEventListener("change", renderList);
 
-  function render(){ renderCal(); renderDay(); renderUpcoming(); renderClients(); renderList(); renderHome(); renderQuotes(); renderPrices(); renderInvoices(); renderReports(); }
+  function render(){ renderCal(); renderDay(); renderUpcoming(); renderClients(); renderList(); renderHome(); renderQuotes(); renderPrices(); renderInvoices(); renderSales(); renderReports(); }
 
   // ---------- form ----------
   function readForm(){
@@ -1830,7 +1919,9 @@ input:disabled{opacity:.7}
     const cash = r2(payments.filter(p=>p.paid_on>=start && p.paid_on<=end).reduce((a,p)=>a+Number(p.amount),0));
     const pipe = r2(bookings.filter(b=>b.status==="quoted" && b.source!=="airbnb" && b.start>=start && b.start<=end).reduce((a,b)=>a+jobRevenue(b),0));
     const guests = jobs.reduce((a,j)=>a+(Number(j.b.guests)||0),0);
-    return {start, end, jobs, rev, jc, gp:r2(rev-jc), oh, ohBy, costBy, net:r2(rev-jc-oh), cash, pipe, guests, owed:r2(jobs.reduce((a,j)=>a+j.owed,0))};
+    const sl = sales.filter(x=>x.sale_date>=start && x.sale_date<=end), salesRev = r2(sl.reduce((a,x)=>a+Number(x.total),0));
+    const salesOwed = r2(sl.reduce((a,x)=>a+Math.max(0, saleBal(x)),0)), revAll = r2(rev + salesRev);
+    return {start, end, jobs, sales:sl, salesRev, rev:revAll, eventRev:rev, jc, gp:r2(revAll-jc), oh, ohBy, costBy, net:r2(revAll-jc-oh), cash, pipe, guests, owed:r2(jobs.reduce((a,j)=>a+j.owed,0) + salesOwed)};
   }
   const money = n => `${n<0?"−":""}${pula(Math.abs(n))}`;
   function delta(cur, prev, label){
@@ -1880,7 +1971,7 @@ input:disabled{opacity:.7}
     const plabel = pr.label;
     const k = (cls, title, val, sub, neg) => `<div class="kpi ${cls}"><span class="meta">${title}</span><b${neg?' class="neg"':""}>${val}</b>${sub}</div>`;
     $("rKpis").innerHTML =
-      k("k-rev","Revenue", pula(s.rev), `<span class="meta">${s.jobs.length} confirmed event${s.jobs.length===1?"":"s"}${s.guests?` · ${s.guests} guests`:""}</span>${delta(s.rev, ps.rev, plabel)}`) +
+      k("k-rev","Revenue", pula(s.rev), `<span class="meta">${s.jobs.length} confirmed event${s.jobs.length===1?"":"s"}${s.guests?` · ${s.guests} guests`:""}${s.sales.length?` · walk-in sales ${pula(s.salesRev)}`:""}</span>${delta(s.rev, ps.rev, plabel)}`) +
       k("k-cost","Job costs", pula(s.jc), `<span class="meta">${pct(s.jc, s.rev)} of revenue</span>`) +
       k("k-gp","Gross profit", money(s.gp), `<span class="meta">Margin ${pct(s.gp, s.rev)}</span>`, s.gp<0) +
       k("k-oh","Overheads", pula(s.oh), `<span class="meta">${rPeriod==="week"?"Share of the month's overheads":"Monthly running costs"}</span>`) +
@@ -1894,8 +1985,13 @@ input:disabled{opacity:.7}
     const byCat = {}; s.jobs.forEach(j=>{ const items = jobItems(j.b); const sub = items.reduce((a,i)=>a+Number(i.qty)*Number(i.unit_price),0);
       if(!items.length || !sub){ byCat["Not itemised"] = (byCat["Not itemised"]||0) + j.rev; return; }
       items.forEach(i=>{ const c = itemCategory(i.description); byCat[c] = (byCat[c]||0) + Number(i.qty)*Number(i.unit_price)/sub*j.rev; }); });
+    s.sales.forEach(x=>{ const items = x.items||[], sub = items.reduce((a,i)=>a+Number(i.qty)*Number(i.unit_price),0);
+      if(!sub){ byCat["Walk-in sales"] = (byCat["Walk-in sales"]||0) + Number(x.total); return; }
+      items.forEach(i=>{ const c = itemCategory(i.description); byCat[c] = (byCat[c]||0) + Number(i.qty)*Number(i.unit_price)/sub*Number(x.total); }); });
     $("rByCat").innerHTML = hbars(Object.entries(byCat), s.rev);
     const byArea = {}, byType = {}; s.jobs.forEach(j=>{ const a = areaName(j.b.area); byArea[a] = (byArea[a]||0) + j.rev; const t = j.b.source==="airbnb" ? "Airbnb stay" : (j.b.type||"Other"); byType[t] = (byType[t]||0) + j.rev; });
+    $("rByArea").innerHTML = hbars(Object.entries(byArea), s.rev);
+    if(s.salesRev){ byType["Walk-in sales"] = (byType["Walk-in sales"]||0) + s.salesRev; byArea["Walk-in / bar"] = (byArea["Walk-in / bar"]||0) + s.salesRev; }
     $("rByArea").innerHTML = hbars(Object.entries(byArea), s.rev);
     $("rByType").innerHTML = hbars(Object.entries(byType), s.rev);
     const costs = [...Object.entries(s.costBy).map(([k,v])=>[`${k} (jobs)`, v]), ...Object.entries(s.ohBy).map(([k,v])=>[`${k} (overhead)`, v])];
@@ -1908,7 +2004,8 @@ input:disabled{opacity:.7}
       <td>${esc(areaName(j.b.area))}</td><td class="num">${pula(j.rev)}</td><td class="num">${pula(j.cost)}</td>
       <td class="num ${cls(j.prof)}">${money(j.prof)}</td><td class="num">${pct(j.prof, j.rev)}</td><td class="num">${j.owed?pula(j.owed):"—"}</td></tr>`).join("")
       : `<tr><td colspan="8"><div class="empty">No confirmed events in this period.</div></td></tr>`;
-    $("rJobsFoot").innerHTML = s.jobs.length ? `<tr><td></td><td>Total · ${s.jobs.length} job${s.jobs.length===1?"":"s"}</td><td></td><td class="num">${pula(s.rev)}</td><td class="num">${pula(s.jc)}</td><td class="num ${cls(s.gp)}">${money(s.gp)}</td><td class="num">${pct(s.gp, s.rev)}</td><td class="num">${s.owed?pula(s.owed):"—"}</td></tr>
+    $("rJobsFoot").innerHTML = (s.jobs.length || s.sales.length) ? `<tr><td></td><td>Total · ${s.jobs.length} job${s.jobs.length===1?"":"s"}${s.sales.length?` + sales`:""}</td><td></td><td class="num">${pula(s.rev)}</td><td class="num">${pula(s.jc)}</td><td class="num ${cls(s.gp)}">${money(s.gp)}</td><td class="num">${pct(s.gp, s.rev)}</td><td class="num">${s.owed?pula(s.owed):"—"}</td></tr>
+      ${s.sales.length?`<tr><td></td><td>Walk-in sales · ${s.sales.length}</td><td></td><td class="num">${pula(s.salesRev)}</td><td class="num">—</td><td class="num pos">${pula(s.salesRev)}</td><td></td><td class="num">${s.sales.some(x=>saleBal(x)>0.005)?pula(s.sales.reduce((a,x)=>a+Math.max(0,saleBal(x)),0)):"—"}</td></tr>`:""}
       <tr><td></td><td>Less overheads</td><td></td><td></td><td class="num">${pula(s.oh)}</td><td></td><td></td><td></td></tr>
       <tr><td></td><td>Net profit</td><td></td><td></td><td></td><td class="num ${cls(s.net)}">${money(s.net)}</td><td class="num">${pct(s.net, s.rev)}</td><td></td></tr>` : "";
     $("rJobCards").innerHTML = s.jobs.length ? s.jobs.map(j=>`<div class="bcard" data-rjob="${esc(j.b.id)}" style="cursor:pointer">
@@ -2093,7 +2190,7 @@ input:disabled{opacity:.7}
     document.querySelectorAll("[data-nav]").forEach(a=>a.setAttribute("aria-current", a.dataset.nav===view ? "page" : "false"));
     if(view!=="bookings"){ closeForm(); closeView(); closeDay(); }
     if(view==="quotes" && $("qEditView").hidden && $("qDocView").hidden && $("cDocView").hidden) showQList();
-    if(view==="invoices" && $("iEditView").hidden && $("iDocView").hidden) showIList();
+    if(view==="invoices" && $("iEditView").hidden && $("iDocView").hidden && $("saleEditView").hidden && $("saleDocView").hidden && $("rDocView").hidden && $("sDocView").hidden) showIList();
     if(view==="reports") renderReports();
     document.title = (view==="home" ? "" : ({bookings:"Bookings",quotes:"Quotes",invoices:"Invoices",reports:"Reports"})[view]+" · ") + "Base Bush Lounge";
   }
@@ -2725,7 +2822,7 @@ input:disabled{opacity:.7}
   const invBalance = i => Math.round((Number(i.total) - invPaid(i))*100)/100;
   const invQuote = i => quotes.find(q=>q.id===i.quote_id) || {};
   const canStatement = i => i.status==="current" && invPaid(i) > 0.005 && invBalance(i) > 0.005;
-  function showIList(){ $("iListView").hidden=false; $("iEditView").hidden=true; $("iDocView").hidden=true; $("sDocView").hidden=true; $("rDocView").hidden=true; docInvId=null; iAmendingId=null; }
+  function showIList(){ $("iListView").hidden=false; $("iEditView").hidden=true; $("iDocView").hidden=true; $("sDocView").hidden=true; $("rDocView").hidden=true; $("saleEditView").hidden=true; $("saleDocView").hidden=true; docSaleId=null; docInvId=null; iAmendingId=null; }
 
   function renderInvoices(){
     const q = $("iSearch").value.trim().toLowerCase();
@@ -2771,7 +2868,7 @@ input:disabled{opacity:.7}
   function showInvoice(id, quiet){
     const i = invoices.find(x=>x.id===id); if(!i) return;
     docInvId = id;
-    $("iListView").hidden = true; $("iEditView").hidden = true; $("sDocView").hidden = true; $("rDocView").hidden = true; $("iDocView").hidden = false;
+    $("iListView").hidden = true; $("iEditView").hidden = true; $("sDocView").hidden = true; $("rDocView").hidden = true; $("saleEditView").hidden = true; $("saleDocView").hidden = true; $("iDocView").hidden = false;
     const q = invQuote(i), c = clientById(i.client_id)||{}, b = invBooking(i);
     const paid = invPaid(i), bal = Math.round((Number(i.total)-paid)*100)/100;
     const revs = invoices.filter(x=>x.invoice_no===i.invoice_no).sort((a,b)=>a.revision-b.revision);
@@ -2857,17 +2954,19 @@ input:disabled{opacity:.7}
   function showReceipt(id){
     const p = payments.find(x=>x.id===id); if(!p) return;
     docReceiptId = id;
-    const b = bookings.find(x=>x.id===p.booking_id) || {};
-    const inv = invoices.find(x=>x.booking_id===p.booking_id && x.status==="current");
-    const q = quotes.find(x=>x.id===(inv?.quote_id || b.quoteId)) || {};
-    const c = clientById(inv?.client_id || q.client_id || b.clientId) || {};
-    const total = inv ? Number(inv.total) : Number(b.total||q.total||0);
-    const ordered = payments.filter(x=>x.booking_id===p.booking_id).sort((a,z)=>a.paid_on.localeCompare(z.paid_on) || String(a.created_at).localeCompare(String(z.created_at)));
+    const sale = p.sale_id ? sales.find(x=>x.id===p.sale_id) : null;
+    const b = sale ? {} : (bookings.find(x=>x.id===p.booking_id) || {});
+    const inv = sale ? (sale.invoice_no ? {invoice_no:sale.invoice_no, total:sale.total} : null) : invoices.find(x=>x.booking_id===p.booking_id && x.status==="current");
+    const q = sale ? {event_type: sale.invoice_no ? "Walk-in sale" : `Walk-in sale ${sale.sale_no}`} : (quotes.find(x=>x.id===(inv?.quote_id || b.quoteId)) || {});
+    const c = sale ? {name:sale.client_name, phone:sale.client_phone, email:sale.client_email} : (clientById(inv?.client_id || q.client_id || b.clientId) || {});
+    const total = sale ? Number(sale.total) : inv ? Number(inv.total) : Number(b.total||q.total||0);
+    if(sale){ b.start = sale.sale_date; b.end = sale.sale_date; b.client = sale.client_name; }
+    const ordered = payments.filter(x=>sale ? x.sale_id===sale.id : x.booking_id===p.booking_id).sort((a,z)=>a.paid_on.localeCompare(z.paid_on) || String(a.created_at).localeCompare(String(z.created_at)));
     const upto = ordered.slice(0, ordered.findIndex(x=>x.id===p.id)+1).reduce((a,x)=>a+Number(x.amount),0);
     const bal = Math.round((total - upto)*100)/100;
     const fd = d => d ? d.replace(/-/g,"/") : "";
     const method = p.method && !/^(Opening balance|Adjustment)$/.test(p.method) ? p.method : "—";
-    $("iListView").hidden = true; $("iEditView").hidden = true; $("iDocView").hidden = true; $("sDocView").hidden = true; $("rDocView").hidden = false;
+    $("iListView").hidden = true; $("iEditView").hidden = true; $("iDocView").hidden = true; $("sDocView").hidden = true; $("saleEditView").hidden = true; $("saleDocView").hidden = true; $("rDocView").hidden = false;
     $("rdoc").innerHTML = (bal <= 0.005 && total > 0 ? `<div class="paidstamp" aria-label="Paid in full"><div class="w">PAID</div><div class="d">IN FULL</div></div>` : "") + `
       <div class="qtop"><img src="logo.png" alt="Base Bush Lounge">
         <div class="qno"><h2>RECEIPT NO: ${esc(p.receipt_no||"")}</h2>
@@ -2880,7 +2979,7 @@ input:disabled{opacity:.7}
         <tbody><tr><td>${esc(method)}</td><td>${esc(p.reference && !/^(Paid to date|Opening)/i.test(p.reference) ? p.reference : "—")}</td>
           <td>${esc(q.event_type || b.type || "Booking")}${q.area||b.area?` · ${esc(areaName(q.area||b.area))}`:""}</td><td>${esc(b.start ? qDates({start_date:b.start, end_date:b.end}) : (q.start_date ? qDates(q) : "—"))}</td></tr></tbody></table>
       <table class="stmt"><tbody>
-        <tr><td>${inv?`Invoice ${esc(inv.invoice_no)} total`:"Booking total"}</td><td class="r">P ${qm(total)}</td></tr>
+        <tr><td>${inv?`Invoice ${esc(inv.invoice_no)} total`:sale?`Sale ${esc(sale.sale_no)} total`:"Booking total"}</td><td class="r">P ${qm(total)}</td></tr>
         <tr><td>Paid to date (including this receipt)</td><td class="r">P ${qm(upto)}</td></tr></tbody>
         <tfoot><tr><td>${bal <= 0.005 ? "Balance — paid in full" : "Balance still due"}</td><td class="r">P ${qm(Math.max(0,bal))}</td></tr></tfoot></table>
       <div class="rsign"><div>Received by: <b>${esc(p.received_by || "")}</b></div><div>Signature</div></div>
@@ -2889,11 +2988,192 @@ input:disabled{opacity:.7}
     document.title = `Receipt ${p.receipt_no} · Base Bush Lounge`;
     window.scrollTo(0,0);
   }
-  $("rdBack").onclick = ()=>{ if(docInvId) showInvoice(docInvId); else showIList(); };
+  $("rdBack").onclick = ()=>{ const p = payments.find(x=>x.id===docReceiptId); if(p?.sale_id) showSale(p.sale_id); else if(docInvId) showInvoice(docInvId); else showIList(); };
   $("rdPrint2").onclick = ()=>window.print();
   $("rdPrint").onclick = e=>{ const p = payments.find(x=>x.id===docReceiptId); if(!p) return;
-    const b = bookings.find(x=>x.id===p.booking_id) || {};
+    const b = p.sale_id ? {client:(sales.find(x=>x.id===p.sale_id)||{}).client_name} : (bookings.find(x=>x.id===p.booking_id) || {});
     savePdf($("rdoc"), `Receipt ${fileSafe(p.receipt_no)} - ${fileSafe(b.client||"")}.pdf`, e.currentTarget); };
+
+
+  // ================= WALK-IN SALES (no quote) =================
+  let sItems = [], sEditingId = null, docSaleId = null, sTab = "all";
+  const salePaid = s => Math.round(payments.filter(p=>p.sale_id===s.id).reduce((a,p)=>a+Number(p.amount),0)*100)/100;
+  const saleBal = s => Math.round((Number(s.total) - salePaid(s))*100)/100;
+  const saleStatus = s => saleBal(s) <= 0.005 && Number(s.total) > 0 ? "paid" : "due";
+  function salePriceOptions(){
+    const act = prices.filter(x=>x.active!==false);
+    const cats = [...new Set(act.map(x=>x.category))].sort((a,b)=>(a==="Drinks"?-1:b==="Drinks"?1:0));
+    return `<option value="">+ Add item…</option><option value="__blank">Blank line (type your own)</option>` + cats.map(c=>`<optgroup label="${esc(c)}">${
+      act.filter(x=>x.category===c).map(x=>`<option value="${esc(x.id)}">${esc(x.description)} — P ${qm(x.unit_price)}</option>`).join("")}</optgroup>`).join("");
+  }
+  function renderSales(){
+    if(!$("sBody")) return;
+    const q = ($("sSearch").value||"").trim().toLowerCase();
+    const base = sales.filter(s=>!q || [s.sale_no, s.invoice_no, s.client_name, s.client_phone].some(v=>String(v||"").toLowerCase().includes(q)));
+    ["all","due","paid"].forEach(t=>{ $("sc-"+t).textContent = t==="all" ? base.length : base.filter(s=>saleStatus(s)===t).length; });
+    const list = sTab==="all" ? base : base.filter(s=>saleStatus(s)===sTab);
+    const pill = s => saleStatus(s)==="paid" ? `<span class="pill confirmed">Paid</span>` : s.invoice_no ? `<span class="pill due">Invoiced · to pay</span>` : `<span class="pill sent">Not paid</span>`;
+    const cnt = s => (s.items||[]).reduce((a,i)=>a+Number(i.qty||0),0);
+    const empty = `<div class="empty">${q ? "No sales match that search." : sales.length ? "Nothing here." : "No walk-in sales yet. Use “+ New sale” for drinks or other items bought without a quote."}</div>`;
+    $("sBody").innerHTML = list.length ? list.map(s=>`<tr class="click" data-viewsale="${esc(s.id)}">
+      <td style="white-space:nowrap"><strong>${esc(s.sale_no)}</strong>${s.invoice_no?`<div class="sub2">${esc(s.invoice_no)}</div>`:""}</td>
+      <td>${esc(s.client_name)}${s.client_phone?`<div class="sub2">${esc(s.client_phone)}</div>`:""}</td>
+      <td style="white-space:nowrap">${nice(s.sale_date,{day:"numeric",month:"short",year:"numeric"})}</td>
+      <td>${cnt(s)} item${cnt(s)===1?"":"s"}</td><td class="num">${pula(s.total)}</td><td class="num">${saleBal(s)>0.005?pula(saleBal(s)):"—"}</td>
+      <td>${pill(s)}</td><td><button type="button" data-viewsale="${esc(s.id)}">View</button></td></tr>`).join("")
+      : `<tr><td colspan="8">${empty}</td></tr>`;
+    $("sCards").innerHTML = list.length ? list.map(s=>`<div class="bcard" data-viewsale="${esc(s.id)}" style="cursor:pointer">
+      <div class="top"><strong>${esc(s.sale_no)} · ${esc(s.client_name)}</strong>${pill(s)}</div>
+      <div class="meta">${nice(s.sale_date,{day:"numeric",month:"short"})} · ${cnt(s)} item${cnt(s)===1?"":"s"} · Total ${pula(s.total)}${saleBal(s)>0.005?` · to pay ${pula(saleBal(s))}`:""}</div></div>`).join("") : empty;
+  }
+  $("stabs").addEventListener("click", e=>{ const t = e.target.closest("[data-stab]"); if(!t) return; sTab = t.dataset.stab;
+    $("stabs").querySelectorAll("[data-stab]").forEach(x=>x.setAttribute("aria-selected", x===t?"true":"false")); renderSales(); });
+  $("sSearch").addEventListener("input", renderSales);
+  ["sBody","sCards"].forEach(id=>$(id).addEventListener("click", e=>{ const v = e.target.closest("[data-viewsale]"); if(v) showSale(v.dataset.viewsale); }));
+
+  // ---- editor ----
+  function openSale(s){
+    sEditingId = s?.id || null;
+    $("iListView").hidden = true; $("iEditView").hidden = true; $("iDocView").hidden = true; $("sDocView").hidden = true; $("rDocView").hidden = true; $("saleDocView").hidden = true; $("saleEditView").hidden = false;
+    $("seTitle").textContent = s ? `Edit ${s.sale_no}` : "New sale";
+    $("s-name").value = s?.client_name || ""; $("s-phone").value = s?.client_phone || ""; $("s-email").value = s?.client_email || "";
+    $("s-date").value = s?.sale_date || todayISO(); $("s-vatrate").value = s ? Number(s.vat_rate) : 0; $("s-notes").value = s?.notes || "";
+    $("s-ref").value = ""; $("s-paid").value = ""; $("s-due").value = s?.due_date || iso(new Date(Date.now()+7*86400000));
+    sItems = (s?.items||[]).map(i=>({qty:Number(i.qty)||0, description:i.description||"", unit_price:Number(i.unit_price)||0}));
+    $("s-addprice").innerHTML = salePriceOptions();
+    const paidAlready = s ? salePaid(s) : 0;
+    $("sPayPanel").hidden = !!(s && (paidAlready > 0.005 || s.invoice_no));
+    $("sSavePaid").hidden = $("sSaveInvoice").hidden = $("sPayPanel").hidden;
+    $("sSaveOnly").textContent = $("sPayPanel").hidden ? "Save changes" : "Save only";
+    renderSItems(); window.scrollTo(0,0); if(!s) $("s-name").focus();
+  }
+  function renderSItems(){
+    $("sItems").innerHTML = `<div class="irow head"><span>Qty</span><span>Description</span><span>Unit price (P)</span><span style="text-align:right">Amount</span><span></span></div>` +
+      (sItems.length ? sItems.map((it,i)=>`<div class="irow" data-si="${i}">
+        <input class="q" type="number" min="0" step="1" inputmode="decimal" value="${it.qty}" data-f="qty" aria-label="Quantity">
+        <input class="d" value="${esc(it.description)}" data-f="description" autocomplete="off" placeholder="Item" aria-label="Description">
+        <input class="pr money" type="number" min="0" step="0.01" inputmode="decimal" value="${it.unit_price}" data-f="unit_price" aria-label="Unit price">
+        <span class="amt">${qm(it.qty*it.unit_price)}</span>
+        <button type="button" class="ghost rm" data-srm="${i}" aria-label="Remove line">✕</button></div>`).join("")
+      : `<div class="empty">No items yet. Pick from “+ Add item…” below (drinks are listed first).</div>`);
+    sTotals();
+  }
+  function sTotals(){
+    const sub = sItems.reduce((a,i)=>a+Math.round(i.qty*i.unit_price*100)/100,0), vr = Number($("s-vatrate").value||0), vat = Math.round(sub*vr)/100;
+    $("sTotals").innerHTML = `<span>Subtotal</span><span>P ${qm(sub)}</span><span>VAT ${vr?`(${vr}%)`:""}</span><span>P ${qm(vat)}</span><span class="t">Total</span><span class="t">P ${qm(sub+vat)}</span>`;
+    if(!$("s-paid").dataset.touched) $("s-paid").value = (sub+vat) ? (Math.round((sub+vat)*100)/100) : "";
+  }
+  $("s-paid").addEventListener("input", ()=>{ $("s-paid").dataset.touched = "1"; });
+  $("s-vatrate").addEventListener("input", sTotals);
+  $("s-addprice").addEventListener("change", e=>{
+    const v = e.target.value; if(!v) return;
+    if(v==="__blank") sItems.push({qty:1, description:"", unit_price:0});
+    else { const pr = prices.find(x=>x.id===v); if(pr){ const ex = sItems.find(i=>i.description===pr.description && i.unit_price===Number(pr.unit_price)); if(ex) ex.qty += 1; else sItems.push({qty:1, description:pr.description, unit_price:Number(pr.unit_price)}); } }
+    e.target.value = ""; renderSItems();
+    const last = $("sItems").querySelector(".irow:last-child .q"); if(last) last.focus();
+  });
+  $("sItems").addEventListener("input", e=>{
+    const row = e.target.closest("[data-si]"); if(!row) return; const i = +row.dataset.si, f = e.target.dataset.f;
+    sItems[i][f] = f==="description" ? e.target.value : Number(e.target.value||0);
+    row.querySelector(".amt").textContent = qm(sItems[i].qty*sItems[i].unit_price); sTotals();
+  });
+  $("sItems").addEventListener("click", e=>{ const r = e.target.closest("[data-srm]"); if(!r) return; sItems.splice(+r.dataset.srm,1); renderSItems(); });
+  async function saveSale(mode){   // mode: "paid" | "invoice" | "save"
+    const name = $("s-name").value.trim();
+    if(!name){ toast("Add the client's name."); $("s-name").focus(); return; }
+    const items = sItems.filter(i=>i.description.trim() && i.qty).map(i=>({qty:i.qty, description:i.description.trim(), unit_price:i.unit_price}));
+    if(!items.length){ toast("Add at least one item."); $("s-addprice").focus(); return; }
+    const btns = ["sSavePaid","sSaveInvoice","sSaveOnly"].map($); btns.forEach(b=>b.disabled=true);
+    try{
+      const row = {client_name:name, client_phone:$("s-phone").value.trim()||null, client_email:$("s-email").value.trim()||null,
+        sale_date:$("s-date").value||todayISO(), items, vat_rate:Number($("s-vatrate").value||0), notes:$("s-notes").value.trim()||null};
+      const r = sEditingId ? await sb.from("sales").update(row).eq("id", sEditingId).select().single() : await sb.from("sales").insert(row).select().single();
+      if(r.error) throw r.error;
+      const sale = r.data; sEditingId = sale.id;
+      let msg = `${sale.sale_no} saved`, openReceipt = null;
+      if(mode==="paid"){
+        const amt = Math.round(Number($("s-paid").value || sale.total)*100)/100;
+        if(amt > 0){
+          const pr = await sb.from("payments").insert({sale_id:sale.id, paid_on:row.sale_date, amount:amt, method:$("s-method").value, reference:$("s-ref").value.trim()||null}).select().single();
+          if(pr.error) throw pr.error;
+          openReceipt = pr.data.id; msg = `${sale.sale_no} paid · receipt ${pr.data.receipt_no}`;
+        }
+      } else if(mode==="invoice"){
+        const ir = await sb.rpc("issue_sale_invoice", {p_sale:sale.id, p_due:$("s-due").value||null});
+        if(ir.error) throw ir.error; msg = `${sale.sale_no} saved · invoice ${ir.data} issued`;
+      }
+      $("s-paid").dataset.touched = "";
+      toast(msg); await loadAll();
+      if(openReceipt) showReceipt(openReceipt); else showSale(sale.id);
+    }catch(err){ toast("Couldn't save: " + (err?.message || "check your connection.")); }
+    finally{ btns.forEach(b=>b.disabled=false); }
+  }
+  $("saleForm").addEventListener("submit", e=>{ e.preventDefault(); saveSale("paid"); });
+  $("sSaveInvoice").onclick = ()=>saveSale("invoice");
+  $("sSaveOnly").onclick = ()=>saveSale("save");
+  $("newSaleBtn").onclick = ()=>openSale(null);
+  $("seBack").onclick = ()=>{ if(sEditingId && sales.some(s=>s.id===sEditingId)) showSale(sEditingId); else showIList(); };
+
+  // ---- sale document (sales slip, or invoice when issued) ----
+  function showSale(id, quiet){
+    const s = sales.find(x=>x.id===id); if(!s) return;
+    docSaleId = id;
+    $("iListView").hidden = true; $("iEditView").hidden = true; $("iDocView").hidden = true; $("sDocView").hidden = true; $("rDocView").hidden = true; $("saleEditView").hidden = true; $("saleDocView").hidden = false;
+    const paid = salePaid(s), bal = saleBal(s), fd = d => d ? d.replace(/-/g,"/") : "";
+    const pays = payments.filter(p=>p.sale_id===s.id).sort((a,b)=>a.paid_on.localeCompare(b.paid_on));
+    $("sdocInvoice").hidden = !!s.invoice_no || bal <= 0.005;
+    $("sdocDelete").hidden = !isAdmin;
+    $("sp-date").value = todayISO(); $("sp-amt").value = bal > 0.005 ? bal : ""; $("sp-ref").value = "";
+    $("sp-note").textContent = `Paid P ${qm(paid)} · to pay P ${qm(Math.max(0,bal))}`;
+    $("sPayForm").hidden = bal <= 0.005;
+    $("sPayList").innerHTML = pays.map(p=>`<div class="pr"><span>${nice(p.paid_on,{day:"numeric",month:"short",year:"numeric"})}</span><span>${esc(p.method||"Payment")}${p.reference?` · ${esc(p.reference)}`:""}</span><span class="a">${Number(p.amount)<0?"−":""}P ${qm(Math.abs(Number(p.amount)))}</span>${p.receipt_no?`<button type="button" data-sreceipt="${esc(p.id)}">Receipt</button>`:""}<button type="button" class="ghost" data-srmpay="${esc(p.id)}" aria-label="Remove payment">✕</button></div>`).join("");
+    const title = s.invoice_no ? `INVOICE NO: ${esc(s.invoice_no)}` : `SALE NO: ${esc(s.sale_no)}`;
+    $("saledoc").innerHTML = (bal <= 0.005 && Number(s.total) > 0 ? `<div class="paidstamp" aria-label="Paid in full"><div class="w">PAID</div><div class="d">IN FULL</div></div>` : "") + `
+      <div class="qtop"><img src="logo.png" alt="Base Bush Lounge">
+        <div class="qno"><h2>${title}</h2>${s.invoice_no?`<div><b>SALE REF: ${esc(s.sale_no)}</b></div>`:""}
+          <div>DATE: ${fd(s.sale_date)}</div>${s.invoice_no && s.due_date?`<div>DUE DATE: ${fd(s.due_date)}</div>`:""}</div></div>
+      <div class="parties">
+        <div><b>Base Bush Lounge</b><br>Mokolodi, Gaborone, Botswana<br>Tel: ${BBL_TEL}<br>Email: ${BBL_EMAIL}<br>www.basebushlounge.com</div>
+        <div><b>To: ${esc(s.client_name)}</b>${s.client_phone?`<br>Tel: ${esc(s.client_phone)}`:""}${s.client_email?`<br>Email: ${esc(s.client_email)}`:""}</div></div>
+      ${docLines(s.items||[])}
+      <div class="bottom">${DOC_BANK}
+        <div class="sums"><div><span>SUBTOTAL</span><span>${qm(s.subtotal)}</span></div><div><span>VAT${Number(s.vat_rate)?` (${Number(s.vat_rate)}%)`:""}</span><span>${qm(s.vat_amount)}</span></div>
+          <div class="tot"><span>TOTAL</span><span>P${qm(s.total)}</span></div>
+          ${s.invoice_no ? "" : `<div style="padding:6px 9px 0"><span>PAID</span><span>${qm(paid)}</span></div><div class="bal"><span>BALANCE</span><span>P${qm(Math.max(0,bal))}</span></div>`}</div></div>
+      ${s.invoice_no ? `<div class="terms"><h4>Payment terms</h4><ol><li>Please pay by ${s.due_date?nice(s.due_date,{day:"numeric",month:"long",year:"numeric"}):"the due date"}, using <b>${esc(s.invoice_no)}</b> as your payment reference.</li><li>Queries: ${BBL_TEL} · ${BBL_EMAIL}</li></ol></div>` : ""}
+      ${DOC_FOOT}`;
+    document.title = `${s.invoice_no||s.sale_no} · Base Bush Lounge`;
+    if(!quiet) window.scrollTo(0,0);
+  }
+  $("sdocBack").onclick = ()=>{ showIList(); window.scrollTo(0,0); };
+  $("sdocEdit").onclick = ()=>{ const s = sales.find(x=>x.id===docSaleId); if(s) openSale(s); };
+  $("sdocPrint2").onclick = ()=>window.print();
+  $("sdocPrint").onclick = e=>{ const s = sales.find(x=>x.id===docSaleId); if(!s) return;
+    savePdf($("saledoc"), `${fileSafe(s.invoice_no||s.sale_no)} - ${fileSafe(s.client_name)}.pdf`, e.currentTarget); };
+  $("sdocInvoice").onclick = async ()=>{ const s = sales.find(x=>x.id===docSaleId); if(!s) return;
+    const r = await sb.rpc("issue_sale_invoice", {p_sale:s.id, p_due:null});
+    toast(r.error ? "Couldn't issue invoice: "+r.error.message : `Invoice ${r.data} issued for ${s.sale_no}`); if(!r.error){ await loadAll(); showSale(s.id, true); } };
+  $("sdocDelete").onclick = async ()=>{ const s = sales.find(x=>x.id===docSaleId); if(!s || !isAdmin) return;
+    if(!confirm(`Delete sale ${s.sale_no}${s.invoice_no?` (invoice ${s.invoice_no})`:""} and its payments/receipts?\n\nThis can't be undone.`)) return;
+    const r = await sb.from("sales").delete().eq("id", s.id);
+    toast(r.error ? "Couldn't delete: "+r.error.message : `${s.sale_no} deleted`); if(!r.error){ await loadAll(); showIList(); } };
+  $("sPayForm").addEventListener("submit", async e=>{
+    e.preventDefault(); const s = sales.find(x=>x.id===docSaleId); if(!s) return;
+    const amt = Math.round(Number($("sp-amt").value||0)*100)/100; if(!amt){ toast("Enter the amount paid."); $("sp-amt").focus(); return; }
+    $("sp-save").disabled = true;
+    const r = await sb.from("payments").insert({sale_id:s.id, paid_on:$("sp-date").value||todayISO(), amount:amt, method:$("sp-method").value, reference:$("sp-ref").value.trim()||null}).select().single();
+    $("sp-save").disabled = false;
+    if(r.error){ toast("Couldn't save: "+r.error.message); return; }
+    toast(`Payment of P ${qm(amt)} recorded${r.data.receipt_no?` · receipt ${r.data.receipt_no}`:""}`); await loadAll();
+    if(r.data.receipt_no) showReceipt(r.data.id); else showSale(s.id, true);
+  });
+  $("sPayList").addEventListener("click", async e=>{
+    const rc = e.target.closest("[data-sreceipt]"); if(rc){ showReceipt(rc.dataset.sreceipt); return; }
+    const x = e.target.closest("[data-srmpay]"); if(!x) return; const p = payments.find(y=>y.id===x.dataset.srmpay); if(!p) return;
+    if(!confirm(`Remove the P ${qm(Math.abs(Number(p.amount)))} payment${p.receipt_no?` (receipt ${p.receipt_no})`:""}?`)) return;
+    const r = await sb.from("payments").delete().eq("id", p.id);
+    toast(r.error ? "Couldn't remove: "+r.error.message : "Payment removed"); if(!r.error){ await loadAll(); showSale(docSaleId, true); }
+  });
 
   // ---- statement of account (deposit paid, balance outstanding) ----
   function showStatement(id, quiet){
@@ -3084,6 +3364,7 @@ input:disabled{opacity:.7}
       .on("postgres_changes",{event:"*",schema:"public",table:"payments"}, scheduleReload)
       .on("postgres_changes",{event:"*",schema:"public",table:"job_costs"}, scheduleReload)
       .on("postgres_changes",{event:"*",schema:"public",table:"overheads"}, scheduleReload)
+      .on("postgres_changes",{event:"*",schema:"public",table:"sales"}, scheduleReload)
       .on("postgres_changes",{event:"*",schema:"public",table:"calendar_feeds"}, ()=>{ if(isAdmin) loadFeeds(); })
       .subscribe();
     document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) scheduleReload(); });
