@@ -2531,11 +2531,12 @@ input:disabled{opacity:.7}
       <div class="bottom">
         ${DOC_BANK}
         <div class="sums"><div><span>SUBTOTAL</span><span>${qm(q.subtotal)}</span></div>${Number(q.discount_amount)?`<div><span>LESS: DISCOUNT (${discLabel(q)})</span><span>-${qm(q.discount_amount)}</span></div>`:""}<div><span>VAT${Number(q.vat_rate)?` (${Number(q.vat_rate)}%)`:""}</span><span>${qm(q.vat_amount)}</span></div>
-          <div class="tot"><span>TOTAL</span><span>P${qm(q.total)}</span></div></div>
+          <div class="tot"><span>TOTAL</span><span>P${qm(q.total)}</span></div>
+          <div style="padding:6px 9px 0"><span>50% DEPOSIT (NON-REFUNDABLE)</span><span>${qm(Number(q.total)/2)}</span></div></div>
       </div>
       <div class="terms"><h4>Terms and Conditions</h4><ol>
         <li>Quotation is valid for ${q.valid_days===30?"thirty (30)":q.valid_days} days from date of issue.</li>
-        <li>A 50% deposit is required to secure the booking date.</li>
+        <li>A 50% deposit is required to secure the booking date. <b>The deposit is non-refundable.</b></li>
         <li>Balance is payable before the event date.</li>
         <li>Final guest numbers to be confirmed at least 3 days before the event; charges are based on confirmed numbers.</li></ol></div>
       ${DOC_FOOT}`;
