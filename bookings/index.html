@@ -1195,6 +1195,13 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
           <details class="tblog" id="tbLogWrap"><summary id="tbLogSum">Rounds</summary><div id="tbLog"></div></details>
         </section>
         <label class="check" id="sdocRoundsWrap" hidden style="margin:0 0 8px"><input type="checkbox" id="sdocRounds" checked> Show the drinks list by round (time served) on the document</label>
+        <form class="paybox tipbox" id="sTipForm" novalidate hidden>
+          <span class="meta"><b>Tip</b></span>
+          <button type="button" class="ghost" data-tippct="0">None</button><button type="button" data-tippct="5">5%</button><button type="button" data-tippct="10">10%</button><button type="button" data-tippct="15">15%</button>
+          <input type="number" id="tip-amt" min="0" step="1" inputmode="decimal" class="money" placeholder="Tip (P)" aria-label="Tip amount (P)" style="width:120px">
+          <button type="submit" id="tip-save">Save tip</button>
+          <span class="meta" id="tip-note"></span>
+        </form>
         <form class="paybox" id="sPayForm" novalidate>
           <span class="meta"><b>Record a payment</b></span>
           <input type="date" id="sp-date" aria-label="Date paid">
@@ -3046,7 +3053,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     const inv = sale ? (sale.invoice_no ? {invoice_no:sale.invoice_no, total:sale.total} : null) : invoices.find(x=>x.booking_id===p.booking_id && x.status==="current");
     const q = sale ? {event_type: sale.invoice_no ? "Walk-in sale" : `Walk-in sale ${sale.sale_no}`} : (quotes.find(x=>x.id===(inv?.quote_id || b.quoteId)) || {});
     const c = sale ? {name:sale.client_name, phone:sale.client_phone, email:sale.client_email} : (clientById(inv?.client_id || q.client_id || b.clientId) || {});
-    const total = sale ? Number(sale.total) : inv ? Number(inv.total) : Number(b.total||q.total||0);
+    const total = sale ? saleDue(sale) : inv ? Number(inv.total) : Number(b.total||q.total||0);
     if(sale){ b.start = sale.sale_date; b.end = sale.sale_date; b.client = sale.client_name; }
     const ordered = payments.filter(x=>sale ? x.sale_id===sale.id : x.booking_id===p.booking_id).sort((a,z)=>a.paid_on.localeCompare(z.paid_on) || String(a.created_at).localeCompare(String(z.created_at)));
     const upto = ordered.slice(0, ordered.findIndex(x=>x.id===p.id)+1).reduce((a,x)=>a+Number(x.amount),0);
@@ -3066,7 +3073,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
         <tbody><tr><td>${esc(method)}</td><td>${esc(p.reference && !/^(Paid to date|Opening)/i.test(p.reference) ? p.reference : "—")}</td>
           <td>${esc(q.event_type || b.type || "Booking")}${q.area||b.area?` · ${esc(areaName(q.area||b.area))}`:""}</td><td>${esc(b.start ? qDates({start_date:b.start, end_date:b.end}) : (q.start_date ? qDates(q) : "—"))}</td></tr></tbody></table>
       <table class="stmt"><tbody>
-        <tr><td>${inv?`Invoice ${esc(inv.invoice_no)} total`:sale?`Sale ${esc(sale.sale_no)} total`:"Booking total"}</td><td class="r">P ${qm(total)}</td></tr>
+        <tr><td>${inv?`Invoice ${esc(inv.invoice_no)} total`:sale?`Sale ${esc(sale.sale_no)} total${saleTip(sale)?` (incl. P ${qm(saleTip(sale))} tip)`:""}`:"Booking total"}</td><td class="r">P ${qm(total)}</td></tr>
         <tr><td>Paid to date (including this receipt)</td><td class="r">P ${qm(upto)}</td></tr></tbody>
         <tfoot><tr><td>${bal <= 0.005 ? "Balance — paid in full" : "Balance still due"}</td><td class="r">P ${qm(Math.max(0,bal))}</td></tr></tfoot></table>
       <div class="rsign"><div>Received by: <b>${esc(p.received_by || "")}</b></div><div>Signature</div></div>
@@ -3125,7 +3132,9 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     const c = clients.find(x=>x.name.trim().toLowerCase()===n);
     if(c && confirm(`${c.name} is already a captured client. Use their record?`)) sSetClient(c); });
   const salePaid = s => Math.round(payments.filter(p=>p.sale_id===s.id).reduce((a,p)=>a+Number(p.amount),0)*100)/100;
-  const saleBal = s => Math.round((Number(s.total) - salePaid(s))*100)/100;
+  const saleTip = s => Math.round(Number(s.tip||0)*100)/100;
+  const saleDue = s => Math.round((Number(s.total) + saleTip(s))*100)/100;
+  const saleBal = s => Math.round((saleDue(s) - salePaid(s))*100)/100;
   const saleWho = s => [s.captured_by ? `Captured by ${s.captured_by}` : "", s.edited_by ? `edited by ${s.edited_by}${s.edited_at ? ` ${nice(s.edited_at.slice(0,10),{day:"numeric",month:"short"})}` : ""}` : ""].filter(Boolean).join(" · ");
   const saleStatus = s => s.tab_status==="open" ? "open" : saleBal(s) <= 0.005 && Number(s.total) > 0 ? "paid" : "due";
   function salePriceOptions(){
@@ -3385,7 +3394,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
   function renderTabBox(s){
     $("tbTitle").textContent = `${s.client_name} · ${s.sale_no}`;
     $("tbMeta").textContent = `Opened ${tbTime(s.tab_opened_at, true)}${s.captured_by?` by ${s.captured_by}`:""}${s.notes?` · ${s.notes}`:""}`;
-    $("tbSoFar").textContent = `P ${qm(s.total)}`;
+    $("tbSoFar").textContent = `P ${qm(s.total)}${saleTip(s)?` + tip P ${qm(saleTip(s))}`:""}`;
     const rounds = s.rounds||[];
     const its = s.items||[];
     $("tbOnSum").textContent = `On this tab (${its.reduce((a,i)=>a+Number(i.qty),0)} items)`;
@@ -3485,6 +3494,20 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
   }
   $("tb-closepay").onclick = ()=>closeTab("pay");
   $("tb-closeinv").onclick = ()=>closeTab("inv");
+
+  async function saveTip(amount){
+    const s = sales.find(x=>x.id===docSaleId); if(!s) return;
+    const t = Math.max(0, Math.round(Number(amount||0)*100)/100);
+    $("tip-save").disabled = true;
+    const r = await sb.from("sales").update({tip:t}).eq("id", s.id);
+    $("tip-save").disabled = false;
+    if(r.error){ toast("Couldn't save tip: "+r.error.message); return; }
+    toast(t ? `Tip of P ${qm(t)} added · total P ${qm(Number(s.total)+t)}` : "Tip removed"); await loadAll(); showSale(s.id, true);
+  }
+  $("sTipForm").addEventListener("click", e=>{ const b = e.target.closest("[data-tippct]"); if(!b) return;
+    const s = sales.find(x=>x.id===docSaleId); if(!s) return; const pct = +b.dataset.tippct;
+    const t = pct ? Math.round(Number(s.total)*pct)/100 : 0; $("tip-amt").value = t || ""; saveTip(t); });
+  $("sTipForm").addEventListener("submit", e=>{ e.preventDefault(); saveTip($("tip-amt").value); });
   $("sdocRounds").addEventListener("change", ()=>{ if(docSaleId) showSale(docSaleId, true); });
   // ---- sale document (sales slip, or invoice when issued) ----
   function showSale(id, quiet){
@@ -3499,6 +3522,9 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     $("sdocRoundsWrap").hidden = !SHOW_SERVED_TIMES || !(s.rounds||[]).length;
     $("sdocDelete").hidden = !isAdmin; $("sdocWho").textContent = saleWho(s);
     $("sp-date").value = todayISO(); $("sp-amt").value = bal > 0.005 ? bal : ""; $("sp-ref").value = "";
+    $("sTipForm").hidden = !(Number(s.total) > 0) || (bal <= 0.005 && !saleTip(s));
+    if(document.activeElement !== $("tip-amt")) $("tip-amt").value = saleTip(s) || "";
+    $("tip-note").textContent = saleTip(s) ? `Tip P ${qm(saleTip(s))} · total with tip P ${qm(saleDue(s))}` : `Bill P ${qm(s.total)}`;
     $("sp-note").textContent = `Paid P ${qm(paid)} · to pay P ${qm(Math.max(0,bal))}`;
     $("sPayForm").hidden = isOpen || bal <= 0.005;
     $("sPayList").innerHTML = pays.map(p=>`<div class="pr"><span>${nice(p.paid_on,{day:"numeric",month:"short",year:"numeric"})}</span><span>${esc(p.method||"Payment")}${p.reference?` · ${esc(p.reference)}`:""}</span><span class="a">${Number(p.amount)<0?"−":""}P ${qm(Math.abs(Number(p.amount)))}</span>${p.receipt_no?`<button type="button" data-sreceipt="${esc(p.id)}">Receipt</button>`:""}<button type="button" class="ghost" data-srmpay="${esc(p.id)}" aria-label="Remove payment">✕</button></div>`).join("");
@@ -3519,6 +3545,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
       <div class="bottom">${DOC_BANK}
         <div class="sums"><div><span>SUBTOTAL</span><span>${qm(s.subtotal)}</span></div><div><span>VAT${Number(s.vat_rate)?` (${Number(s.vat_rate)}%)`:""}</span><span>${qm(s.vat_amount)}</span></div>
           <div class="tot"><span>TOTAL</span><span>P${qm(s.total)}</span></div>
+          ${saleTip(s) ? `<div style="padding:6px 9px 0"><span>TIP / GRATUITY</span><span>${qm(saleTip(s))}</span></div><div style="padding:6px 9px 0;font-weight:700"><span>TOTAL WITH TIP</span><span>P${qm(saleDue(s))}</span></div>` : ""}
           ${s.invoice_no ? "" : `<div style="padding:6px 9px 0"><span>PAID</span><span>${qm(paid)}</span></div><div class="bal"><span>BALANCE</span><span>P${qm(Math.max(0,bal))}</span></div>`}</div></div>
       ${s.invoice_no ? `<div class="terms"><h4>Payment terms</h4><ol><li>Please pay by ${s.due_date?nice(s.due_date,{day:"numeric",month:"long",year:"numeric"}):"the due date"}, using <b>${esc(s.invoice_no)}</b> as your payment reference.</li><li>Queries: ${BBL_TEL} · ${BBL_EMAIL}</li></ol></div>` : ""}
       ${DOC_FOOT}`;
