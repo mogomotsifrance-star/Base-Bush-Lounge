@@ -3231,7 +3231,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
       const sale = r.data; sEditingId = sale.id;
       let msg = `${sale.sale_no} saved`, openReceipt = null;
       if(sOpeningTab){
-        if(items.length){ const tr = await sb.rpc("add_tab_round", {p_sale:sale.id, p_items:items}); if(tr.error) throw tr.error; }
+        if(items.length){ const tr = await rpcRetry("add_tab_round", {p_sale:sale.id, p_items:items, p_round_id:"open-"+sale.id}); if(tr.error) throw tr.error; }
         msg = `Tab ${sale.sale_no} opened for ${name}`; mode = "tab"; sOpeningTab = false;
       }
       if(mode==="paid"){
@@ -3260,7 +3260,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
 
 
   // ---- bar tabs ----
-  let tbSale = null, tbRound = [];
+  let tbSale = null, tbRound = [], tbPending = null;
   const tbTime = (iso, withDate) => { if(!iso) return ""; const d = new Date(iso);
     const t = d.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
     return withDate ? `${d.toLocaleDateString("en-GB",{day:"numeric",month:"short"})} ${t}` : t; };
@@ -3370,10 +3370,36 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     await loadAll(); showSale(docSaleId, true);
   };
 
+  const isNetErr = e => /load failed|failed to fetch|network|fetch|timeout|aborted/i.test(String(e?.message||e||""));
+  async function rpcRetry(fn, args, tries){
+    let last;
+    for(let i=0;i<(tries||3);i++){
+      try{ const r = await sb.rpc(fn, args); if(!r.error || !isNetErr(r.error)) return r; last = r; }
+      catch(e){ if(!isNetErr(e)) return {error:e}; last = {error:e}; }
+      await new Promise(res=>setTimeout(res, 700*(i+1)));
+    }
+    return last;
+  }
   async function tbAddRound(quiet){
     if(!tbRound.length || !docSaleId) return true;
-    const r = await sb.rpc("add_tab_round", {p_sale:docSaleId, p_items:tbRound});
-    if(r.error){ toast("Couldn't add: " + (r.error.message.includes("TAB_CLOSED") ? "this tab has been closed." : r.error.message)); return false; }
+    // an earlier attempt may have reached the server even though the phone lost the reply: check, and drop what already went through
+    if(tbPending && tbPending.sale===docSaleId){
+      const chk = await sb.from("sales").select("rounds").eq("id", docSaleId).single();
+      if(!chk.error){
+        if((chk.data.rounds||[]).some(r=>r.id===tbPending.id)){
+          tbPending.items.forEach(pi=>{ const x = tbRound.find(i=>i.description===pi.description && i.unit_price===pi.unit_price); if(x) x.qty -= pi.qty; });
+          tbRound = tbRound.filter(i=>i.qty>0); renderTabRound();
+        }
+        tbPending = null;
+        if(!tbRound.length){ toast("Those drinks were already added to the tab."); return 0; }
+      }
+    }
+    const roundId = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())+Math.random().toString(36).slice(2));
+    const sent = tbRound.map(i=>({qty:i.qty, description:i.description, unit_price:i.unit_price}));
+    const r = await rpcRetry("add_tab_round", {p_sale:docSaleId, p_items:sent, p_round_id:roundId});
+    if(r.error && isNetErr(r.error.message||r.error)) tbPending = {sale:docSaleId, id:roundId, items:sent};
+    if(r.error){ const m = String(r.error.message||r.error);
+      toast(m.includes("TAB_CLOSED") ? "Couldn't add: this tab has been closed." : isNetErr(m) ? "No connection right now — the drinks are kept in “This round”. Try Add to tab again in a moment." : "Couldn't add: " + m); return false; }
     const n = tbRound.reduce((a,i)=>a+i.qty,0); tbRound = []; tbSaveDraft(); $("tb-search").value = "";
     if(!quiet) toast(`${n} item${n===1?"":"s"} added to the tab`); return n;
   }
