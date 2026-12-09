@@ -3284,6 +3284,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     const t = d.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
     return withDate ? `${d.toLocaleDateString("en-GB",{day:"numeric",month:"short"})} ${t}` : t; };
   const BAR = "Bar · ", SHOTS = "Bar · Spirit shots";
+  const isSpiritDouble = c => /^Bar · .*doubles$/.test(c||"") && c!=="Bar · Gin doubles";
   const MIXERS = ["Schweppes Tonic","Pink Tonic","Lemonade","Dry Lemon","Soda Water","Coke (Coca-Cola)","Coca-Cola","Coke Zero","Sprite","Red Bull 250ml"];
   let tbCat = "", tbMixFor = null, tbMixDouble = false;
   const barCats = () => [...new Set(prices.filter(x=>x.active!==false && x.category.startsWith(BAR)).map(x=>x.category))];
@@ -3323,7 +3324,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     const list = tbItems(); let last = null, html = "";
     list.forEach(x=>{ if(!q && !tbCat && x.category!==last){ html += `<div class="gh">${esc(catLabel(x.category))}</div>`; last = x.category; }
       const shot = x.category===SHOTS;
-      html += `<button type="button" data-tbadd="${esc(x.id)}"><span>${q?hilite(x.description,q):esc(x.description)}</span><span class="p">P ${qm(x.unit_price)}${shot||x.category==="Bar · Whiskey doubles"?" · + mixer?":""}${q?` · ${esc(catLabel(x.category))}`:""}</span></button>`; });
+      html += `<button type="button" data-tbadd="${esc(x.id)}"><span>${q?hilite(x.description,q):esc(x.description)}</span><span class="p">P ${qm(x.unit_price)}${shot||isSpiritDouble(x.category)?" · + mixer?":""}${q?` · ${esc(catLabel(x.category))}`:""}</span></button>`; });
     $("tbCount").textContent = q ? `${list.length} found` : "";
     $("tbGrid").innerHTML = html || `<div class="empty">No drink matches “${esc(q)}”. Check the spelling, or use Edit for an item that isn't on the price list.</div>`;
   }
@@ -3388,7 +3389,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     const first = $("tbGrid").querySelector("[data-tbadd]"); if(first){ first.click(); if(!$("tbMix").hidden) return; $("tb-search").value = ""; renderTabGrid(); } });
   $("tbGrid").addEventListener("click", e=>{ const b = e.target.closest("[data-tbadd]"); if(!b) return; const pr = prices.find(x=>x.id===b.dataset.tbadd); if(!pr) return;
     if(pr.category===SHOTS){ tbMixFor = pr.id; tbMixDouble = false; renderTabMix(); $("tbMix").scrollIntoView({block:"nearest", behavior:"smooth"}); return; }
-    if(pr.category==="Bar · Whiskey doubles"){ const nm = pr.description.replace(/ - double.*$/,""), shot = prices.find(x=>x.category===SHOTS && x.active!==false && x.description.replace(/ - shot.*$/,"")===nm);
+    if(isSpiritDouble(pr.category)){ const nm = pr.description.replace(/ - double.*$/,""), shot = prices.find(x=>x.category===SHOTS && x.active!==false && x.description.replace(/ - shot.*$/,"")===nm);
       if(shot){ tbMixFor = shot.id; tbMixDouble = true; renderTabMix(); $("tbMix").scrollIntoView({block:"nearest", behavior:"smooth"}); return; } }
     tbAddLine(pr.description, Number(pr.unit_price)); });
   $("tbRound").addEventListener("click", e=>{
