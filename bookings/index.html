@@ -406,10 +406,17 @@ input:disabled{opacity:.7}
 .tabbox{border:2px solid var(--leaf)}
 .tabhead{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:10px}
 .tbtotal{text-align:right}.tbtotal span{display:block;color:var(--muted);font-size:.85em}.tbtotal strong{font-size:1.4em}
-.tbgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin-top:8px;max-height:300px;overflow:auto}
+.tbgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin-top:8px;max-height:380px;overflow:auto}
 .tbgrid button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px;padding:8px 10px;min-height:56px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
 .tbgrid button:active{transform:scale(.98)}.tbgrid button .p{color:var(--muted);font-size:.85em}
 .tbround{margin-top:10px}
+.tbchips{display:flex;gap:6px;overflow-x:auto;padding:8px 0 2px;scrollbar-width:thin}
+.tbchips button{white-space:nowrap;min-height:34px;padding:4px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font-size:.9em}
+.tbchips button[aria-pressed="true"]{background:var(--leaf);border-color:var(--leaf);color:#fff}
+.tbgrid .gh{grid-column:1/-1;font-size:.78em;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:8px 0 0}
+.tbmix{margin-top:8px;padding:10px 12px;border:1px solid var(--leaf);border-radius:10px;background:var(--bg)}
+.tbmix .opts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.tbmix .opts button{min-height:40px}
+.tbmix .opts button[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
 .tbround .r{display:grid;grid-template-columns:auto 1fr auto auto;gap:8px;align-items:center;padding:6px 0;border-bottom:1px dashed var(--line)}
 .tbround .qb{display:inline-flex;align-items:center;gap:4px}.tbround .qb button{min-height:34px;min-width:34px;padding:0}
 .tblog{margin-top:12px}.tblog summary{cursor:pointer;font-weight:600}
@@ -1145,6 +1152,8 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
           <div class="tabhead"><div><p class="eyebrow" style="color:var(--leaf)">● Open bar tab</p><h3 id="tbTitle">Tab</h3><p class="sub2" id="tbMeta"></p></div>
             <div class="tbtotal"><span>Tab so far</span><strong id="tbSoFar">P 0.00</strong></div></div>
           <input type="search" id="tb-search" autocomplete="off" placeholder="Search drinks or any price-list item" aria-label="Search items to add">
+          <div class="tbchips" id="tbChips"></div>
+          <div class="tbmix" id="tbMix" hidden></div>
           <div class="tbgrid" id="tbGrid"></div>
           <div class="tbround" id="tbRound"></div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
@@ -2355,6 +2364,8 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     $("priceHint").textContent = isAdmin ? "Prices fill in automatically when you add an item to a quote. Change a price here and press Save; existing quotes keep the price they were sent with."
       : "Prices fill in automatically when you add an item to a quote. You can still change the price on any quote. Ask a supervisor to update this list.";
     const allCats = [...new Set(prices.map(p=>p.category))];
+    { const sel = $("p-cat"), keep = sel.value, base = ["Venue hire","Accommodation","Catering","Activities","Drinks","Corkage","Other"];
+      sel.innerHTML = [...new Set([...base, ...allCats])].map(c=>`<option>${esc(c)}</option>`).join(""); if(keep) sel.value = keep; }
     $("priceList").innerHTML = allCats.map(c=>`<div class="pcat">${esc(c)}</div>` + prices.filter(p=>p.category===c).map(p=> isAdmin
       ? `<div class="prow" data-prow="${esc(p.id)}"><input value="${esc(p.description)}" data-pf="description" aria-label="Description"><input type="number" min="0" step="1" value="${Number(p.unit_price)}" data-pf="unit_price" class="money" aria-label="Price"><span style="display:flex;gap:4px"><button type="button" data-psave="${esc(p.id)}">Save</button><button type="button" class="ghost" data-pdel="${esc(p.id)}">Remove</button></span></div>`
       : `<div class="prow"><span>${esc(p.description)}</span><span class="money" style="text-align:right">P ${qm(p.unit_price)}</span><span></span></div>`).join("")).join("")
@@ -3090,7 +3101,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
   const saleStatus = s => s.tab_status==="open" ? "open" : saleBal(s) <= 0.005 && Number(s.total) > 0 ? "paid" : "due";
   function salePriceOptions(){
     const act = prices.filter(x=>x.active!==false);
-    const cats = [...new Set(act.map(x=>x.category))].sort((a,b)=>(a==="Drinks"?-1:b==="Drinks"?1:0));
+    const all = [...new Set(act.map(x=>x.category))], cats = [...all.filter(c=>c.startsWith("Bar · ")), ...all.filter(c=>c==="Drinks"), ...all.filter(c=>!c.startsWith("Bar · ") && c!=="Drinks")];
     return `<option value="">+ Add item…</option><option value="__blank">Blank line (type your own)</option>` + cats.map(c=>`<optgroup label="${esc(c)}">${
       act.filter(x=>x.category===c).map(x=>`<option value="${esc(x.id)}">${esc(x.description)} — P ${qm(x.unit_price)}</option>`).join("")}</optgroup>`).join("");
   }
@@ -3232,16 +3243,50 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
   const tbTime = (iso, withDate) => { if(!iso) return ""; const d = new Date(iso);
     const t = d.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
     return withDate ? `${d.toLocaleDateString("en-GB",{day:"numeric",month:"short"})} ${t}` : t; };
+  const BAR = "Bar · ", SHOTS = "Bar · Spirit shots";
+  const MIXERS = ["Schweppes Tonic","Pink Tonic","Lemonade","Dry Lemon","Soda Water","Coca-Cola","Red Bull 250ml"];
+  let tbCat = "", tbMixFor = null, tbMixDouble = false;
+  const barCats = () => [...new Set(prices.filter(x=>x.active!==false && x.category.startsWith(BAR)).map(x=>x.category))];
+  const catLabel = c => c.replace(BAR, "");
   function tbItems(){
     const q = ($("tb-search").value||"").trim().toLowerCase(), act = prices.filter(x=>x.active!==false);
-    const list = q ? act.filter(x=>(x.description+" "+x.category).toLowerCase().includes(q)) : act.filter(x=>x.category==="Drinks");
-    return list.slice(0, 60);
+    if(q) return act.filter(x=>(x.description+" "+x.category).toLowerCase().includes(q)).slice(0, 80);
+    return act.filter(x=>tbCat ? x.category===tbCat : x.category.startsWith(BAR));
   }
   function renderTabGrid(){
-    const list = tbItems();
-    $("tbGrid").innerHTML = list.length ? list.map(x=>`<button type="button" data-tbadd="${esc(x.id)}"><span>${esc(x.description)}</span><span class="p">P ${qm(x.unit_price)}</span></button>`).join("")
-      : `<div class="empty">Nothing matches. Use Edit for an item that isn't on the price list.</div>`;
+    const cats = barCats(), q = ($("tb-search").value||"").trim();
+    $("tbChips").innerHTML = `<button type="button" data-tbcat="" aria-pressed="${!tbCat}">All drinks</button>` + cats.map(c=>`<button type="button" data-tbcat="${esc(c)}" aria-pressed="${tbCat===c}">${esc(catLabel(c))}</button>`).join("");
+    $("tbChips").hidden = !!q;
+    const list = tbItems(); let last = null, html = "";
+    list.forEach(x=>{ if(x.category!==last && (!tbCat || q)){ html += `<div class="gh">${esc(catLabel(x.category))}</div>`; last = x.category; }
+      const shot = x.category===SHOTS;
+      html += `<button type="button" data-tbadd="${esc(x.id)}"><span>${esc(x.description)}</span><span class="p">P ${qm(x.unit_price)}${shot?" · + mixer?":""}</span></button>`; });
+    $("tbGrid").innerHTML = html || `<div class="empty">Nothing matches. Use Edit for an item that isn't on the price list.</div>`;
   }
+  function tbAddLine(description, unit_price){
+    const ex = tbRound.find(i=>i.description===description && i.unit_price===unit_price);
+    if(ex) ex.qty += 1; else tbRound.push({qty:1, description, unit_price}); renderTabRound();
+  }
+  function renderTabMix(){
+    const pr = prices.find(x=>x.id===tbMixFor); if(!pr){ $("tbMix").hidden = true; return; }
+    const name = pr.description.replace(/ - shot.*$/,""), base = Number(pr.unit_price) * (tbMixDouble ? 2 : 1);
+    const mixers = MIXERS.map(m=>prices.find(x=>x.category==="Bar · Soft drinks & mixers" && x.description===m)).filter(Boolean);
+    $("tbMix").hidden = false;
+    $("tbMix").innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><strong>${esc(name)}</strong><button type="button" class="ghost" data-mixx aria-label="Cancel">✕</button></div>
+      <div class="opts"><button type="button" data-mixsize="1" aria-pressed="${!tbMixDouble}">Single (25ml) P ${qm(pr.unit_price)}</button><button type="button" data-mixsize="2" aria-pressed="${tbMixDouble}">Double (50ml) P ${qm(2*pr.unit_price)}</button></div>
+      <div class="opts"><button type="button" class="primary" data-mix="">Neat / on ice · P ${qm(base)}</button>${mixers.map(m=>`<button type="button" data-mix="${esc(m.id)}">+ ${esc(m.description.replace("Schweppes ",""))} · P ${qm(base+Number(m.unit_price))}</button>`).join("")}</div>`;
+  }
+  $("tbChips").addEventListener("click", e=>{ const b = e.target.closest("[data-tbcat]"); if(!b) return; tbCat = b.dataset.tbcat; renderTabGrid(); });
+  $("tbMix").addEventListener("click", e=>{
+    if(e.target.closest("[data-mixx]")){ tbMixFor = null; $("tbMix").hidden = true; return; }
+    const sz = e.target.closest("[data-mixsize]"); if(sz){ tbMixDouble = sz.dataset.mixsize==="2"; renderTabMix(); return; }
+    const mb = e.target.closest("[data-mix]"); if(!mb) return;
+    const pr = prices.find(x=>x.id===tbMixFor); if(!pr) return;
+    const name = pr.description.replace(/ - shot.*$/,""), m = mb.dataset.mix ? prices.find(x=>x.id===mb.dataset.mix) : null;
+    const desc = `${name} - ${tbMixDouble ? "double (50ml)" : "single (25ml)"}${m ? ` + ${m.description.replace("Schweppes ","")}` : ""}`;
+    tbAddLine(desc, Number(pr.unit_price)*(tbMixDouble?2:1) + (m ? Number(m.unit_price) : 0));
+    tbMixFor = null; $("tbMix").hidden = true;
+  });
   function renderTabRound(){
     const tot = tbRound.reduce((a,i)=>a+i.qty*i.unit_price,0);
     $("tbRound").innerHTML = tbRound.length ? `<p class="eyebrow" style="margin:0 0 4px">This round</p>` + tbRound.map((i,n)=>`<div class="r"><span class="qb"><button type="button" class="ghost" data-tbq="${n}" data-d="-1" aria-label="One less">−</button><b>${i.qty}</b><button type="button" class="ghost" data-tbq="${n}" data-d="1" aria-label="One more">+</button></span><span>${esc(i.description)}</span><span>P ${qm(i.qty*i.unit_price)}</span><button type="button" class="ghost" data-tbrm="${n}" aria-label="Remove">✕</button></div>`).join("")
@@ -3260,8 +3305,8 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
   }
   $("tb-search").addEventListener("input", renderTabGrid);
   $("tbGrid").addEventListener("click", e=>{ const b = e.target.closest("[data-tbadd]"); if(!b) return; const pr = prices.find(x=>x.id===b.dataset.tbadd); if(!pr) return;
-    const ex = tbRound.find(i=>i.description===pr.description && i.unit_price===Number(pr.unit_price));
-    if(ex) ex.qty += 1; else tbRound.push({qty:1, description:pr.description, unit_price:Number(pr.unit_price)}); renderTabRound(); });
+    if(pr.category===SHOTS){ tbMixFor = pr.id; tbMixDouble = false; renderTabMix(); $("tbMix").scrollIntoView({block:"nearest", behavior:"smooth"}); return; }
+    tbAddLine(pr.description, Number(pr.unit_price)); });
   $("tbRound").addEventListener("click", e=>{
     const q = e.target.closest("[data-tbq]"); if(q){ const i = tbRound[+q.dataset.tbq]; i.qty += +q.dataset.d; if(i.qty<=0) tbRound.splice(+q.dataset.tbq,1); renderTabRound(); return; }
     const r = e.target.closest("[data-tbrm]"); if(r){ tbRound.splice(+r.dataset.tbrm,1); renderTabRound(); } });
