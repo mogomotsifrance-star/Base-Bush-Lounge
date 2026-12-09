@@ -411,6 +411,9 @@ input:disabled{opacity:.7}
 .tbgrid button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px;padding:8px 10px;min-height:56px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
 .tbgrid button:active{transform:scale(.98)}.tbgrid button .p{color:var(--muted);font-size:.85em}
 .tbround{margin-top:10px}
+.tbclose{margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.tbclose .row1{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.tbclose .row1 .l{font-weight:600;font-size:.9em;margin-right:4px}
+.tbclose .row1 > button{min-height:38px;padding:2px 12px}.tbclose .row1 > button[aria-pressed="true"]{background:var(--leaf);border-color:var(--leaf);color:#fff}
 .tipamt{display:inline-flex;align-items:center;gap:6px;margin:0;font-weight:500}.tipamt span{white-space:nowrap;color:var(--muted);font-size:.9em}.tipamt input{width:110px;font-size:16px;font-weight:700}
 .tbcustom{display:grid;grid-template-columns:1fr 110px auto auto;gap:6px;align-items:center;margin-top:8px;padding:10px;border:1px dashed var(--line);border-radius:10px}
 @media (max-width:560px){.tbcustom{grid-template-columns:1fr 1fr}.tbcustom input:first-child{grid-column:1/-1}}
@@ -1197,9 +1200,18 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
             <button type="button" class="primary" id="tb-add" disabled>Add to tab</button>
             <button type="button" class="ghost" id="tb-clear" hidden>Clear</button>
             <button type="button" id="tb-save">Save tab · continue later</button>
-            <span style="flex:1"></span>
-            <button type="button" id="tb-closepay">Close tab · take payment</button>
-            <button type="button" id="tb-closeinv">Close tab · issue invoice</button>
+          </div>
+          <div class="tbclose">
+            <p class="eyebrow" style="margin:0 0 6px">Close the tab</p>
+            <div class="row1"><span class="l">Tip (optional)</span>
+              <button type="button" class="ghost" data-tbtip="0">None</button><button type="button" data-tbtip="5">5%</button><button type="button" data-tbtip="10">10%</button><button type="button" data-tbtip="15">15%</button>
+              <label class="tipamt"><span>Amount P</span><input type="number" id="tbc-tip" min="0" step="0.01" inputmode="decimal" class="money" placeholder="0" aria-label="Tip amount in Pula"></label>
+            </div>
+            <p class="hint" id="tbCloseSum" style="margin:6px 0"></p>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" class="primary" id="tb-closeinv">Close tab · issue invoice to pay</button>
+              <button type="button" id="tb-closepay">Close tab · take payment now</button>
+            </div>
           </div>
           <details class="tblog" id="tbOnWrap" open><summary id="tbOnSum">On this tab</summary><div id="tbOn"></div></details>
           <details class="tblog" id="tbLogWrap"><summary id="tbLogSum">Rounds</summary><div id="tbLog"></div></details>
@@ -3413,7 +3425,14 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     $("tbLogSum").textContent = `Rounds served (${rounds.length})`;
     $("tbLog").innerHTML = rounds.length ? rounds.slice().reverse().map(r=>`<div class="rd"><div class="t">${esc(tbTime(r.at, true))}${r.by?` · ${esc(r.by)}`:""}</div>${(r.items||[]).map(i=>`${Number(i.qty)<0?"Removed ":""}${Math.abs(Number(i.qty))} × ${esc(i.description)}`).join(" · ")}</div>`).join("") : `<p class="hint">No rounds yet.</p>`;
     renderTabGrid(); renderTabRound(); tbQtyUI();
+    if(document.activeElement !== $("tbc-tip")) $("tbc-tip").value = saleTip(s) || "";
+    tbCloseSum(s);
   }
+  function tbTipVal(){ return Math.max(0, Math.round(Number($("tbc-tip").value||0)*100)/100); }
+  function tbCloseSum(s){ s = s || sales.find(x=>x.id===docSaleId); if(!s) return; const t = tbTipVal(), tot = Number(s.total);
+    $("tbCloseSum").innerHTML = t ? `Bill P ${qm(tot)} + tip P ${qm(t)} = <b>P ${qm(tot+t)}</b> to pay` : `Bill <b>P ${qm(tot)}</b> to pay (no tip)`;
+    const pct = tot ? Math.round(t/tot*1000)/10 : 0;
+    $("tbCloseSum").parentElement.querySelectorAll("[data-tbtip]").forEach(b=>b.setAttribute("aria-pressed", String(t ? Math.abs(+b.dataset.tbtip - pct) < 0.05 : b.dataset.tbtip==="0"))); }
   $("tb-search").addEventListener("input", renderTabGrid);
   $("tb-search").addEventListener("keydown", e=>{ if(e.key!=="Enter") return; e.preventDefault();
     const first = $("tbGrid").querySelector("[data-tbadd]"); if(first){ first.click(); if(!$("tbMix").hidden) return; $("tb-search").value = ""; renderTabGrid(); } });
@@ -3499,15 +3518,21 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     sTab = "open"; $("stabs").querySelectorAll("[data-stab]").forEach(x=>x.setAttribute("aria-selected", x.dataset.stab==="open"?"true":"false"));
     showIList(); renderSales(); $("salesPanel").scrollIntoView({behavior:"smooth", block:"start"});
   };
+
+  document.addEventListener("click", e=>{ const b = e.target.closest("[data-tbtip]"); if(!b) return;
+    const s = sales.find(x=>x.id===docSaleId); if(!s) return; const pct = +b.dataset.tbtip;
+    $("tbc-tip").value = pct ? Math.round(Number(s.total)*pct)/100 : ""; tbCloseSum(s); });
+  $("tbc-tip").addEventListener("input", ()=>tbCloseSum());
   async function closeTab(how){
     const s = sales.find(x=>x.id===docSaleId); if(!s) return;
     if(tbRound.length && !confirm("The round you're building hasn't been added to the tab. Close without it?")) return;
     if(!(s.items||[]).length){ toast("Nothing on this tab yet."); return; }
-    if(!confirm(`Close ${s.client_name}'s tab (${s.sale_no}) at P ${qm(s.total)}?${how==="inv"?"\n\nAn invoice will be issued for them to pay later.":""}`)) return;
-    const u = await sb.from("sales").update({tab_status:"closed", tab_closed_at:new Date().toISOString()}).eq("id", s.id);
+    const tip = tbTipVal(), due = Number(s.total) + tip;
+    if(!confirm(`Close ${s.client_name}'s tab (${s.sale_no})?\n\nBill P ${qm(s.total)}${tip?`\nTip P ${qm(tip)}\nTotal P ${qm(due)}`:""}${how==="inv"?"\n\nAn invoice will be issued for them to pay later.":"\n\nYou'll record the payment next."}`)) return;
+    const u = await sb.from("sales").update({tip, tab_status:"closed", tab_closed_at:new Date().toISOString()}).eq("id", s.id);
     if(u.error){ toast("Couldn't close: "+u.error.message); return; }
     tbRound = []; tbSaveDraft();
-    if(how==="inv"){ const ir = await sb.rpc("issue_sale_invoice", {p_sale:s.id, p_due:null}); toast(ir.error ? "Tab closed, but the invoice failed: "+ir.error.message : `Tab closed · invoice ${ir.data} issued`); }
+    if(how==="inv"){ const ir = await rpcRetry("issue_sale_invoice", {p_sale:s.id, p_due:null}); toast(ir.error ? "Tab closed, but the invoice failed: "+(ir.error.message||ir.error)+" — tap Issue invoice to try again." : `Tab closed · invoice ${ir.data} issued for P ${qm(due)}${tip?` (incl. P ${qm(tip)} tip)`:""}`); }
     else toast("Tab closed · record the payment below");
     await loadAll(); showSale(s.id, true);
     if(how!=="inv"){ $("sPayForm").scrollIntoView({behavior:"smooth", block:"center"}); $("sp-amt").focus(); }
@@ -3542,7 +3567,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     $("sdocRoundsWrap").hidden = !SHOW_SERVED_TIMES || !(s.rounds||[]).length;
     $("sdocDelete").hidden = !isAdmin; $("sdocWho").textContent = saleWho(s);
     $("sp-date").value = todayISO(); $("sp-amt").value = bal > 0.005 ? bal : ""; $("sp-ref").value = "";
-    $("sTipForm").hidden = !(Number(s.total) > 0) || (bal <= 0.005 && !saleTip(s));
+    $("sTipForm").hidden = isOpen || !(Number(s.total) > 0) || (bal <= 0.005 && !saleTip(s));
     if(document.activeElement !== $("tip-amt")) $("tip-amt").value = saleTip(s) || "";
     $("tip-note").textContent = saleTip(s) ? `Tip P ${qm(saleTip(s))} · total with tip P ${qm(saleDue(s))}` : `Bill P ${qm(s.total)}`;
     $("sp-note").textContent = `Paid P ${qm(paid)} · to pay P ${qm(Math.max(0,bal))}`;
@@ -3567,7 +3592,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
           <div class="tot"><span>TOTAL</span><span>P${qm(s.total)}</span></div>
           ${saleTip(s) ? `<div style="padding:6px 9px 0"><span>TIP / GRATUITY</span><span>${qm(saleTip(s))}</span></div><div style="padding:6px 9px 0;font-weight:700"><span>TOTAL WITH TIP</span><span>P${qm(saleDue(s))}</span></div>` : ""}
           ${s.invoice_no ? "" : `<div style="padding:6px 9px 0"><span>PAID</span><span>${qm(paid)}</span></div><div class="bal"><span>BALANCE</span><span>P${qm(Math.max(0,bal))}</span></div>`}</div></div>
-      ${s.invoice_no ? `<div class="terms"><h4>Payment terms</h4><ol><li>Please pay by ${s.due_date?nice(s.due_date,{day:"numeric",month:"long",year:"numeric"}):"the due date"}, using <b>${esc(s.invoice_no)}</b> as your payment reference.</li><li>Queries: ${BBL_TEL} · ${BBL_EMAIL}</li></ol></div>` : ""}
+      ${s.invoice_no ? `<div class="terms"><h4>Payment terms</h4><ol><li>Amount to pay: <b>P ${qm(Math.max(0,bal))}</b>${saleTip(s)?` (including a tip of P ${qm(saleTip(s))})`:""}.</li><li>Please pay by ${s.due_date?nice(s.due_date,{day:"numeric",month:"long",year:"numeric"}):"the due date"}, using <b>${esc(s.invoice_no)}</b> as your payment reference.</li><li>Queries: ${BBL_TEL} · ${BBL_EMAIL}</li></ol></div>` : ""}
       ${DOC_FOOT}`;
     document.title = `${s.invoice_no||s.sale_no} · Base Bush Lounge`;
     if(!quiet) window.scrollTo(0,0);
