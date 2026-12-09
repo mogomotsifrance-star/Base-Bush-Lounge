@@ -3260,6 +3260,8 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
 
 
   // ---- bar tabs ----
+  const SHOW_SERVED_TIMES = false; // times served are hidden on client documents for now
+
   let tbSale = null, tbRound = [], tbPending = null;
   const tbTime = (iso, withDate) => { if(!iso) return ""; const d = new Date(iso);
     const t = d.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
@@ -3437,14 +3439,14 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     const isOpen = s.tab_status==="open";
     $("sdocInvoice").hidden = isOpen || !!s.invoice_no || bal <= 0.005;
     $("tabBox").hidden = !isOpen; if(isOpen){ if(tbSale!==s.id){ tbSale = s.id; tbRound = tbLoadDraft(s.id); $("tb-search").value = ""; if(tbRound.length) setTimeout(()=>toast("Unsaved drinks from earlier are back in “This round” — tap Add to tab or Save tab."), 50); } renderTabBox(s); }
-    $("sdocRoundsWrap").hidden = !(s.rounds||[]).length;
+    $("sdocRoundsWrap").hidden = !SHOW_SERVED_TIMES || !(s.rounds||[]).length;
     $("sdocDelete").hidden = !isAdmin; $("sdocWho").textContent = saleWho(s);
     $("sp-date").value = todayISO(); $("sp-amt").value = bal > 0.005 ? bal : ""; $("sp-ref").value = "";
     $("sp-note").textContent = `Paid P ${qm(paid)} · to pay P ${qm(Math.max(0,bal))}`;
     $("sPayForm").hidden = isOpen || bal <= 0.005;
     $("sPayList").innerHTML = pays.map(p=>`<div class="pr"><span>${nice(p.paid_on,{day:"numeric",month:"short",year:"numeric"})}</span><span>${esc(p.method||"Payment")}${p.reference?` · ${esc(p.reference)}`:""}</span><span class="a">${Number(p.amount)<0?"−":""}P ${qm(Math.abs(Number(p.amount)))}</span>${p.receipt_no?`<button type="button" data-sreceipt="${esc(p.id)}">Receipt</button>`:""}<button type="button" class="ghost" data-srmpay="${esc(p.id)}" aria-label="Remove payment">✕</button></div>`).join("");
     const title = s.invoice_no ? `INVOICE NO: ${esc(s.invoice_no)}` : isOpen ? `OPEN TAB: ${esc(s.sale_no)}` : `SALE NO: ${esc(s.sale_no)}`;
-    const rounds = (s.rounds||[]), showRounds = rounds.length && $("sdocRounds").checked;
+    const rounds = (s.rounds||[]), showRounds = SHOW_SERVED_TIMES && rounds.length && $("sdocRounds").checked;
     const roundsHtml = showRounds ? `<table class="rounds"><thead><tr><th style="width:120px">Served</th><th>Drinks list</th><th style="text-align:right;width:90px">Amount</th></tr></thead><tbody>${rounds.map(r=>{
         const its = (r.items||[]).filter(i=>Number(i.qty)); const amt = its.reduce((a,i)=>a+Number(i.qty)*Number(i.unit_price),0);
         return `<tr><td>${esc(tbTime(r.at, true))}</td><td>${its.map(i=>`${Number(i.qty)<0?"Removed ":""}${Math.abs(Number(i.qty))} × ${esc(i.description)}`).join("<br>")}</td><td style="text-align:right">${amt<0?"−":""}${qm(Math.abs(amt))}</td></tr>`; }).join("")}</tbody></table>` : "";
@@ -3455,7 +3457,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
       <div class="parties">
         <div><b>Base Bush Lounge</b><br>Mokolodi, Gaborone, Botswana<br>Tel: ${BBL_TEL}<br>Email: ${BBL_EMAIL}<br>www.basebushlounge.com</div>
         <div><b>To: ${esc(s.client_name)}</b>${s.client_phone?`<br>Tel: ${esc(s.client_phone)}`:""}${s.client_email?`<br>Email: ${esc(s.client_email)}`:""}</div></div>
-      ${s.is_tab && s.tab_opened_at ? `<p style="margin:0 0 8px;font-size:12px"><b>Bar tab</b> · opened ${esc(tbTime(s.tab_opened_at, true))}${s.tab_closed_at?` · closed ${esc(tbTime(s.tab_closed_at, true))}`:" · still open"}${s.notes&&false?"":""}</p>` : ""}
+      ${s.is_tab ? `<p style="margin:0 0 8px;font-size:12px"><b>Bar tab</b>${SHOW_SERVED_TIMES && s.tab_opened_at ? ` · opened ${esc(tbTime(s.tab_opened_at, true))}${s.tab_closed_at?` · closed ${esc(tbTime(s.tab_closed_at, true))}`:" · still open"}` : (s.tab_status==="open" ? " · still open" : "")}</p>` : ""}
       ${docLines(s.items||[])}${roundsHtml}
       <div class="bottom">${DOC_BANK}
         <div class="sums"><div><span>SUBTOTAL</span><span>${qm(s.subtotal)}</span></div><div><span>VAT${Number(s.vat_rate)?` (${Number(s.vat_rate)}%)`:""}</span><span>${qm(s.vat_amount)}</span></div>
