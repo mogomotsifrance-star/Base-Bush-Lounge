@@ -410,6 +410,11 @@ input:disabled{opacity:.7}
 .tbgrid button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px;padding:8px 10px;min-height:56px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
 .tbgrid button:active{transform:scale(.98)}.tbgrid button .p{color:var(--muted);font-size:.85em}
 .tbround{margin-top:10px}
+.isearch{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:6px;background:var(--surface);padding:4px 0}
+.isearch .ic{position:absolute;left:12px;font-size:.95em;opacity:.6;pointer-events:none}
+.isearch input{flex:1;padding-left:36px;font-size:16px;min-height:46px}
+.isearch .cnt{position:absolute;right:44px;color:var(--muted);font-size:.82em;pointer-events:none}
+.tbgrid mark{background:#fde68a;color:inherit;border-radius:2px;padding:0 1px}
 .tbchips{display:flex;gap:6px;overflow-x:auto;padding:8px 0 2px;scrollbar-width:thin}
 .tbchips button{white-space:nowrap;min-height:34px;padding:4px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font-size:.9em}
 .tbchips button[aria-pressed="true"]{background:var(--leaf);border-color:var(--leaf);color:#fff}
@@ -1111,7 +1116,9 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
         </section>
         <section class="panel"><p class="eyebrow">Line items</p><h3>What they're buying</h3>
           <div class="items" id="sItems"></div>
-          <div class="itemtools"><select id="s-addprice" aria-label="Add an item"></select></div>
+          <div class="isearch" style="margin-top:10px"><span class="ic" aria-hidden="true">🔍</span><input type="search" id="s-isearch" autocomplete="off" enterkeyhint="done" placeholder="Search items to add… e.g. fanta, castle, gin" aria-label="Search items to add"></div>
+          <div class="tbgrid" id="sIResults" hidden></div>
+          <div class="itemtools"><select id="s-addprice" aria-label="Or pick from the full list"></select></div>
           <div class="row" style="margin-top:14px;align-items:start">
             <label>VAT %<input type="number" id="s-vatrate" min="0" max="100" step="0.5" inputmode="decimal" style="max-width:120px"></label>
             <div class="qtotals" id="sTotals"></div>
@@ -1151,7 +1158,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
         <section class="panel tabbox" id="tabBox" hidden>
           <div class="tabhead"><div><p class="eyebrow" style="color:var(--leaf)">● Open bar tab</p><h3 id="tbTitle">Tab</h3><p class="sub2" id="tbMeta"></p></div>
             <div class="tbtotal"><span>Tab so far</span><strong id="tbSoFar">P 0.00</strong></div></div>
-          <input type="search" id="tb-search" autocomplete="off" placeholder="Search drinks or any price-list item" aria-label="Search items to add">
+          <div class="isearch"><span class="ic" aria-hidden="true">🔍</span><input type="search" id="tb-search" autocomplete="off" enterkeyhint="done" placeholder="Search drinks… e.g. fanta, hendricks, castle lite" aria-label="Search drinks to add"><span class="cnt" id="tbCount"></span></div>
           <div class="tbchips" id="tbChips"></div>
           <div class="tbmix" id="tbMix" hidden></div>
           <div class="tbgrid" id="tbGrid"></div>
@@ -3146,6 +3153,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     $("s-date").value = s?.sale_date || todayISO(); $("s-vatrate").value = s ? Number(s.vat_rate) : 0; $("s-notes").value = s?.notes || "";
     $("s-ref").value = ""; $("s-paid").value = ""; $("s-due").value = s?.due_date || iso(new Date(Date.now()+7*86400000));
     sItems = (s?.items||[]).map(i=>({qty:Number(i.qty)||0, description:i.description||"", unit_price:Number(i.unit_price)||0}));
+    $("s-isearch").value = ""; $("sIResults").hidden = true;
     $("s-addprice").innerHTML = salePriceOptions();
     const paidAlready = s ? salePaid(s) : 0;
     $("sPayPanel").hidden = sOpeningTab || !!(s && (paidAlready > 0.005 || s.invoice_no || s.tab_status==="open"));
@@ -3172,6 +3180,18 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
   }
   $("s-paid").addEventListener("input", ()=>{ $("s-paid").dataset.touched = "1"; });
   $("s-vatrate").addEventListener("input", sTotals);
+  function renderSISearch(){
+    const q = $("s-isearch").value.trim(), list = q ? itemSearch(q, 40) : [];
+    $("sIResults").hidden = !q;
+    $("sIResults").innerHTML = list.length ? list.map(x=>`<button type="button" data-siadd="${esc(x.id)}"><span>${hilite(x.description,q)}</span><span class="p">P ${qm(x.unit_price)} · ${esc(x.category.replace("Bar · ",""))}</span></button>`).join("")
+      : `<div class="empty">Nothing matches “${esc(q)}”. Use “Blank line” in the list below to type your own.</div>`;
+  }
+  function sAddPrice(pr){ const ex = sItems.find(i=>i.description===pr.description && i.unit_price===Number(pr.unit_price));
+    if(ex) ex.qty += 1; else sItems.push({qty:1, description:pr.description, unit_price:Number(pr.unit_price)}); renderSItems(); }
+  $("s-isearch").addEventListener("input", renderSISearch);
+  $("s-isearch").addEventListener("keydown", e=>{ if(e.key!=="Enter") return; e.preventDefault(); const f = $("sIResults").querySelector("[data-siadd]"); if(f) f.click(); });
+  $("sIResults").addEventListener("click", e=>{ const b = e.target.closest("[data-siadd]"); if(!b) return; const pr = prices.find(x=>x.id===b.dataset.siadd); if(!pr) return;
+    sAddPrice(pr); $("s-isearch").value = ""; renderSISearch(); toast(`Added ${pr.description}`); $("s-isearch").focus(); });
   $("s-addprice").addEventListener("change", e=>{
     const v = e.target.value; if(!v) return;
     if(v==="__blank") sItems.push({qty:1, description:"", unit_price:0});
@@ -3248,9 +3268,27 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
   let tbCat = "", tbMixFor = null, tbMixDouble = false;
   const barCats = () => [...new Set(prices.filter(x=>x.active!==false && x.category.startsWith(BAR)).map(x=>x.category))];
   const catLabel = c => c.replace(BAR, "");
+  const fold = t => String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/['’`]/g,"");
+  function itemSearch(q, limit){
+    const words = fold(q).split(/[^a-z0-9.]+/).filter(Boolean); if(!words.length) return [];
+    const act = prices.filter(x=>x.active!==false);
+    return act.map(x=>{ const d = fold(x.description), c = fold(x.category); if(!words.every(w=>d.includes(w) || c.includes(w))) return null;
+        let sc = 0; words.forEach(w=>{ if(d.startsWith(w)) sc += 3; else if(new RegExp("\\b"+w.replace(/[.]/g,"\\.")).test(d)) sc += 2; else if(d.includes(w)) sc += 1; });
+        if(x.category.startsWith("Bar · ")) sc += 0.5; return {x, sc}; })
+      .filter(Boolean).sort((a,b)=>b.sc-a.sc || (a.x.sort||0)-(b.x.sort||0)).slice(0, limit||60).map(r=>r.x);
+  }
+  function hilite(text, q){
+    const words = fold(q).split(/[^a-z0-9.]+/).filter(Boolean); if(!words.length) return esc(text);
+    let f = "", map = []; [...text].forEach((ch,i)=>{ const c = fold(ch); for(const x of c){ f += x; map.push(i); } });
+    const marks = new Array(text.length).fill(false);
+    words.forEach(w=>{ let i = f.indexOf(w); while(i>-1){ for(let k=i;k<i+w.length;k++) marks[map[k]] = true; i = f.indexOf(w, i+w.length); } });
+    for(let i=1;i<text.length-1;i++) if(!marks[i] && marks[i-1] && marks[i+1] && !fold(text[i])) marks[i] = true;
+    let out = "", open = false; for(let i=0;i<text.length;i++){ if(marks[i] && !open){ out += "<mark>"; open = true; } if(!marks[i] && open){ out += "</mark>"; open = false; } out += esc(text[i]); }
+    return out + (open ? "</mark>" : "");
+  }
   function tbItems(){
-    const q = ($("tb-search").value||"").trim().toLowerCase(), act = prices.filter(x=>x.active!==false);
-    if(q) return act.filter(x=>(x.description+" "+x.category).toLowerCase().includes(q)).slice(0, 80);
+    const q = ($("tb-search").value||"").trim(), act = prices.filter(x=>x.active!==false);
+    if(q) return itemSearch(q, 80);
     return act.filter(x=>tbCat ? x.category===tbCat : x.category.startsWith(BAR));
   }
   function renderTabGrid(){
@@ -3258,10 +3296,11 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     $("tbChips").innerHTML = `<button type="button" data-tbcat="" aria-pressed="${!tbCat}">All drinks</button>` + cats.map(c=>`<button type="button" data-tbcat="${esc(c)}" aria-pressed="${tbCat===c}">${esc(catLabel(c))}</button>`).join("");
     $("tbChips").hidden = !!q;
     const list = tbItems(); let last = null, html = "";
-    list.forEach(x=>{ if(x.category!==last && (!tbCat || q)){ html += `<div class="gh">${esc(catLabel(x.category))}</div>`; last = x.category; }
+    list.forEach(x=>{ if(!q && !tbCat && x.category!==last){ html += `<div class="gh">${esc(catLabel(x.category))}</div>`; last = x.category; }
       const shot = x.category===SHOTS;
-      html += `<button type="button" data-tbadd="${esc(x.id)}"><span>${esc(x.description)}</span><span class="p">P ${qm(x.unit_price)}${shot?" · + mixer?":""}</span></button>`; });
-    $("tbGrid").innerHTML = html || `<div class="empty">Nothing matches. Use Edit for an item that isn't on the price list.</div>`;
+      html += `<button type="button" data-tbadd="${esc(x.id)}"><span>${q?hilite(x.description,q):esc(x.description)}</span><span class="p">P ${qm(x.unit_price)}${shot?" · + mixer?":""}${q?` · ${esc(catLabel(x.category))}`:""}</span></button>`; });
+    $("tbCount").textContent = q ? `${list.length} found` : "";
+    $("tbGrid").innerHTML = html || `<div class="empty">No drink matches “${esc(q)}”. Check the spelling, or use Edit for an item that isn't on the price list.</div>`;
   }
   function tbAddLine(description, unit_price){
     const ex = tbRound.find(i=>i.description===description && i.unit_price===unit_price);
@@ -3304,6 +3343,8 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     renderTabGrid(); renderTabRound();
   }
   $("tb-search").addEventListener("input", renderTabGrid);
+  $("tb-search").addEventListener("keydown", e=>{ if(e.key!=="Enter") return; e.preventDefault();
+    const first = $("tbGrid").querySelector("[data-tbadd]"); if(first){ first.click(); if(!$("tbMix").hidden) return; $("tb-search").value = ""; renderTabGrid(); } });
   $("tbGrid").addEventListener("click", e=>{ const b = e.target.closest("[data-tbadd]"); if(!b) return; const pr = prices.find(x=>x.id===b.dataset.tbadd); if(!pr) return;
     if(pr.category===SHOTS){ tbMixFor = pr.id; tbMixDouble = false; renderTabMix(); $("tbMix").scrollIntoView({block:"nearest", behavior:"smooth"}); return; }
     tbAddLine(pr.description, Number(pr.unit_price)); });
