@@ -403,6 +403,18 @@ input:disabled{opacity:.7}
 .qdoc .rsign{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:28px;font-size:11.5px}
 .qdoc .rsign div{border-top:1px solid #111;padding-top:6px}
 #rdoc{position:relative}
+.tabbox{border:2px solid var(--leaf)}
+.tabhead{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:10px}
+.tbtotal{text-align:right}.tbtotal span{display:block;color:var(--muted);font-size:.85em}.tbtotal strong{font-size:1.4em}
+.tbgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin-top:8px;max-height:300px;overflow:auto}
+.tbgrid button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px;padding:8px 10px;min-height:56px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.tbgrid button:active{transform:scale(.98)}.tbgrid button .p{color:var(--muted);font-size:.85em}
+.tbround{margin-top:10px}
+.tbround .r{display:grid;grid-template-columns:auto 1fr auto auto;gap:8px;align-items:center;padding:6px 0;border-bottom:1px dashed var(--line)}
+.tbround .qb{display:inline-flex;align-items:center;gap:4px}.tbround .qb button{min-height:34px;min-width:34px;padding:0}
+.tblog{margin-top:12px}.tblog summary{cursor:pointer;font-weight:600}
+.tblog .rd{padding:8px 0;border-bottom:1px solid var(--line)}.tblog .rd .t{color:var(--muted);font-size:.86em}
+table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}table.rounds th{background:#111;color:#fff;text-align:left;padding:6px 9px;font-weight:600}table.rounds td{padding:5px 9px;border-bottom:1px solid #e5e5e5;vertical-align:top}
 .cpick{display:flex;flex-direction:column;gap:4px;margin-top:8px;max-height:260px;overflow:auto}
 .cpick button{display:flex;justify-content:space-between;gap:10px;text-align:left;width:100%;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:9px 12px;min-height:44px}
 .cpick button:hover,.cpick button:focus-visible{border-color:var(--leaf)}
@@ -1022,7 +1034,7 @@ input:disabled{opacity:.7}
     <div class="view" id="iListView">
       <header>
         <div><h1>Invoices</h1><p class="sub">Create an invoice from a confirmed quote. Amending issues a new revision under the same invoice number. Walk-in sales (drinks and other items) need no quote.</p></div>
-        <button type="button" class="primary" id="newSaleBtn">+ New sale</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"><button type="button" id="newTabBtn">+ Open a bar tab</button><button type="button" class="primary" id="newSaleBtn">+ New sale</button></div>
       </header>
       <section class="panel list-panel">
         <div class="list-head">
@@ -1048,6 +1060,7 @@ input:disabled{opacity:.7}
           <div><p class="eyebrow">No quote needed</p><h3>Walk-in sales</h3></div>
           <div class="tabs" role="tablist" id="stabs">
             <button type="button" role="tab" data-stab="all" aria-selected="true">All<span class="c" id="sc-all"></span></button>
+            <button type="button" role="tab" data-stab="open" aria-selected="false">Open tabs<span class="c" id="sc-open"></span></button>
             <button type="button" role="tab" data-stab="due" aria-selected="false">To pay<span class="c" id="sc-due"></span></button>
             <button type="button" role="tab" data-stab="paid" aria-selected="false">Paid<span class="c" id="sc-paid"></span></button>
           </div>
@@ -1128,6 +1141,22 @@ input:disabled{opacity:.7}
       </div>
       <div class="docwrap">
         <p class="hint" id="sdocWho" style="margin:0 0 8px"></p>
+        <section class="panel tabbox" id="tabBox" hidden>
+          <div class="tabhead"><div><p class="eyebrow" style="color:var(--leaf)">● Open bar tab</p><h3 id="tbTitle">Tab</h3><p class="sub2" id="tbMeta"></p></div>
+            <div class="tbtotal"><span>Tab so far</span><strong id="tbSoFar">P 0.00</strong></div></div>
+          <input type="search" id="tb-search" autocomplete="off" placeholder="Search drinks or any price-list item" aria-label="Search items to add">
+          <div class="tbgrid" id="tbGrid"></div>
+          <div class="tbround" id="tbRound"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+            <button type="button" class="primary" id="tb-add" disabled>Add to tab</button>
+            <button type="button" class="ghost" id="tb-clear" hidden>Clear</button>
+            <span style="flex:1"></span>
+            <button type="button" id="tb-closepay">Close tab · take payment</button>
+            <button type="button" id="tb-closeinv">Close tab · issue invoice</button>
+          </div>
+          <details class="tblog" id="tbLogWrap"><summary id="tbLogSum">Rounds</summary><div id="tbLog"></div></details>
+        </section>
+        <label class="check" id="sdocRoundsWrap" hidden style="margin:0 0 8px"><input type="checkbox" id="sdocRounds" checked> Show the drinks list by round (time served) on the document</label>
         <form class="paybox" id="sPayForm" novalidate>
           <span class="meta"><b>Record a payment</b></span>
           <input type="date" id="sp-date" aria-label="Date paid">
@@ -3058,7 +3087,7 @@ input:disabled{opacity:.7}
   const salePaid = s => Math.round(payments.filter(p=>p.sale_id===s.id).reduce((a,p)=>a+Number(p.amount),0)*100)/100;
   const saleBal = s => Math.round((Number(s.total) - salePaid(s))*100)/100;
   const saleWho = s => [s.captured_by ? `Captured by ${s.captured_by}` : "", s.edited_by ? `edited by ${s.edited_by}${s.edited_at ? ` ${nice(s.edited_at.slice(0,10),{day:"numeric",month:"short"})}` : ""}` : ""].filter(Boolean).join(" · ");
-  const saleStatus = s => saleBal(s) <= 0.005 && Number(s.total) > 0 ? "paid" : "due";
+  const saleStatus = s => s.tab_status==="open" ? "open" : saleBal(s) <= 0.005 && Number(s.total) > 0 ? "paid" : "due";
   function salePriceOptions(){
     const act = prices.filter(x=>x.active!==false);
     const cats = [...new Set(act.map(x=>x.category))].sort((a,b)=>(a==="Drinks"?-1:b==="Drinks"?1:0));
@@ -3069,9 +3098,9 @@ input:disabled{opacity:.7}
     if(!$("sBody")) return;
     const q = ($("sSearch").value||"").trim().toLowerCase();
     const base = sales.filter(s=>!q || [s.sale_no, s.invoice_no, s.client_name, s.client_phone].some(v=>String(v||"").toLowerCase().includes(q)));
-    ["all","due","paid"].forEach(t=>{ $("sc-"+t).textContent = t==="all" ? base.length : base.filter(s=>saleStatus(s)===t).length; });
+    ["all","open","due","paid"].forEach(t=>{ $("sc-"+t).textContent = t==="all" ? base.length : base.filter(s=>saleStatus(s)===t).length; });
     const list = sTab==="all" ? base : base.filter(s=>saleStatus(s)===sTab);
-    const pill = s => saleStatus(s)==="paid" ? `<span class="pill confirmed">Paid</span>` : s.invoice_no ? `<span class="pill due">Invoiced · to pay</span>` : `<span class="pill sent">Not paid</span>`;
+    const pill = s => saleStatus(s)==="open" ? `<span class="pill confirmed" style="background:var(--leaf);color:#fff">Open tab</span>` : saleStatus(s)==="paid" ? `<span class="pill confirmed">Paid</span>` : s.invoice_no ? `<span class="pill due">Invoiced · to pay</span>` : `<span class="pill sent">Not paid</span>`;
     const cnt = s => (s.items||[]).reduce((a,i)=>a+Number(i.qty||0),0);
     const empty = `<div class="empty">${q ? "No sales match that search." : sales.length ? "Nothing here." : "No walk-in sales yet. Use “+ New sale” for drinks or other items bought without a quote."}</div>`;
     $("sBody").innerHTML = list.length ? list.map(s=>`<tr class="click" data-viewsale="${esc(s.id)}">
@@ -3091,10 +3120,11 @@ input:disabled{opacity:.7}
   ["sBody","sCards"].forEach(id=>$(id).addEventListener("click", e=>{ const v = e.target.closest("[data-viewsale]"); if(v) showSale(v.dataset.viewsale); }));
 
   // ---- editor ----
-  function openSale(s){
-    sEditingId = s?.id || null;
+  let sOpeningTab = false;
+  function openSale(s, opts){
+    sEditingId = s?.id || null; sOpeningTab = !s && !!opts?.tab;
     $("iListView").hidden = true; $("iEditView").hidden = true; $("iDocView").hidden = true; $("sDocView").hidden = true; $("rDocView").hidden = true; $("saleDocView").hidden = true; $("saleEditView").hidden = false;
-    $("seTitle").textContent = s ? `Edit ${s.sale_no}` : "New sale";
+    $("seTitle").textContent = s ? `Edit ${s.sale_no}${s.tab_status==="open"?" (open tab)":""}` : sOpeningTab ? "Open a bar tab" : "New sale";
     $("seWho").textContent = s ? (saleWho(s) || "Any staff member can edit this sale.") : "";
     $("s-saveclient").checked = true; $("s-csearch").value = ""; sClientId = null;
     $("s-name").value = s?.client_name || ""; $("s-phone").value = s?.client_phone || ""; $("s-email").value = s?.client_email || "";
@@ -3107,9 +3137,10 @@ input:disabled{opacity:.7}
     sItems = (s?.items||[]).map(i=>({qty:Number(i.qty)||0, description:i.description||"", unit_price:Number(i.unit_price)||0}));
     $("s-addprice").innerHTML = salePriceOptions();
     const paidAlready = s ? salePaid(s) : 0;
-    $("sPayPanel").hidden = !!(s && (paidAlready > 0.005 || s.invoice_no));
+    $("sPayPanel").hidden = sOpeningTab || !!(s && (paidAlready > 0.005 || s.invoice_no || s.tab_status==="open"));
     $("sSavePaid").hidden = $("sSaveInvoice").hidden = $("sPayPanel").hidden;
-    $("sSaveOnly").textContent = $("sPayPanel").hidden ? "Save changes" : "Save only";
+    $("sSaveOnly").textContent = sOpeningTab ? "Open tab" : $("sPayPanel").hidden ? "Save changes" : "Save only";
+    $("s-notes").placeholder = sOpeningTab ? "Table number, tab name, card held…" : "Table number, tab name…";
     renderSItems(); window.scrollTo(0,0); if(!s) $("s-csearch").focus();
   }
   function renderSItems(){
@@ -3143,11 +3174,11 @@ input:disabled{opacity:.7}
     row.querySelector(".amt").textContent = qm(sItems[i].qty*sItems[i].unit_price); sTotals();
   });
   $("sItems").addEventListener("click", e=>{ const r = e.target.closest("[data-srm]"); if(!r) return; sItems.splice(+r.dataset.srm,1); renderSItems(); });
-  async function saveSale(mode){   // mode: "paid" | "invoice" | "save"
+  async function saveSale(mode){ // eslint-disable-line   // mode: "paid" | "invoice" | "save"
     const name = $("s-name").value.trim();
     if(!name){ toast(sMode==="existing" ? "Pick one of our clients, or tap “+ New client”." : "Add the client's name."); (sMode==="existing" ? $("s-csearch") : $("s-name")).focus(); return; }
     const items = sItems.filter(i=>i.description.trim() && i.qty).map(i=>({qty:i.qty, description:i.description.trim(), unit_price:i.unit_price}));
-    if(!items.length){ toast("Add at least one item."); $("s-addprice").focus(); return; }
+    if(!items.length && !sOpeningTab && !(sEditingId && sales.find(x=>x.id===sEditingId)?.tab_status==="open")){ toast("Add at least one item."); $("s-addprice").focus(); return; }
     const btns = ["sSavePaid","sSaveInvoice","sSaveOnly"].map($); btns.forEach(b=>b.disabled=true);
     try{
       const phone = $("s-phone").value.trim()||null, email = $("s-email").value.trim()||null;
@@ -3162,10 +3193,15 @@ input:disabled{opacity:.7}
       }
       const row = {client_id:sClientId, client_name:name, client_phone:$("s-phone").value.trim()||null, client_email:$("s-email").value.trim()||null,
         sale_date:$("s-date").value||todayISO(), items, vat_rate:Number($("s-vatrate").value||0), notes:$("s-notes").value.trim()||null};
+      if(sOpeningTab){ Object.assign(row, {is_tab:true, tab_status:"open", tab_opened_at:new Date().toISOString(), items:[]}); }
       const r = sEditingId ? await sb.from("sales").update(row).eq("id", sEditingId).select().single() : await sb.from("sales").insert(row).select().single();
       if(r.error) throw r.error;
       const sale = r.data; sEditingId = sale.id;
       let msg = `${sale.sale_no} saved`, openReceipt = null;
+      if(sOpeningTab){
+        if(items.length){ const tr = await sb.rpc("add_tab_round", {p_sale:sale.id, p_items:items}); if(tr.error) throw tr.error; }
+        msg = `Tab ${sale.sale_no} opened for ${name}`; mode = "tab"; sOpeningTab = false;
+      }
       if(mode==="paid"){
         const amt = Math.round(Number($("s-paid").value || sale.total)*100)/100;
         if(amt > 0){
@@ -3187,8 +3223,72 @@ input:disabled{opacity:.7}
   $("sSaveInvoice").onclick = ()=>saveSale("invoice");
   $("sSaveOnly").onclick = ()=>saveSale("save");
   $("newSaleBtn").onclick = ()=>openSale(null);
+  $("newTabBtn").onclick = ()=>openSale(null, {tab:true});
   $("seBack").onclick = ()=>{ if(sEditingId && sales.some(s=>s.id===sEditingId)) showSale(sEditingId); else showIList(); };
 
+
+  // ---- bar tabs ----
+  let tbSale = null, tbRound = [];
+  const tbTime = (iso, withDate) => { if(!iso) return ""; const d = new Date(iso);
+    const t = d.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
+    return withDate ? `${d.toLocaleDateString("en-GB",{day:"numeric",month:"short"})} ${t}` : t; };
+  function tbItems(){
+    const q = ($("tb-search").value||"").trim().toLowerCase(), act = prices.filter(x=>x.active!==false);
+    const list = q ? act.filter(x=>(x.description+" "+x.category).toLowerCase().includes(q)) : act.filter(x=>x.category==="Drinks");
+    return list.slice(0, 60);
+  }
+  function renderTabGrid(){
+    const list = tbItems();
+    $("tbGrid").innerHTML = list.length ? list.map(x=>`<button type="button" data-tbadd="${esc(x.id)}"><span>${esc(x.description)}</span><span class="p">P ${qm(x.unit_price)}</span></button>`).join("")
+      : `<div class="empty">Nothing matches. Use Edit for an item that isn't on the price list.</div>`;
+  }
+  function renderTabRound(){
+    const tot = tbRound.reduce((a,i)=>a+i.qty*i.unit_price,0);
+    $("tbRound").innerHTML = tbRound.length ? `<p class="eyebrow" style="margin:0 0 4px">This round</p>` + tbRound.map((i,n)=>`<div class="r"><span class="qb"><button type="button" class="ghost" data-tbq="${n}" data-d="-1" aria-label="One less">−</button><b>${i.qty}</b><button type="button" class="ghost" data-tbq="${n}" data-d="1" aria-label="One more">+</button></span><span>${esc(i.description)}</span><span>P ${qm(i.qty*i.unit_price)}</span><button type="button" class="ghost" data-tbrm="${n}" aria-label="Remove">✕</button></div>`).join("")
+      : `<p class="hint" style="margin:0">Tap drinks above to build a round, then <b>Add to tab</b>.</p>`;
+    $("tb-add").disabled = !tbRound.length; $("tb-clear").hidden = !tbRound.length;
+    $("tb-add").textContent = tbRound.length ? `Add to tab · P ${qm(tot)}` : "Add to tab";
+  }
+  function renderTabBox(s){
+    $("tbTitle").textContent = `${s.client_name} · ${s.sale_no}`;
+    $("tbMeta").textContent = `Opened ${tbTime(s.tab_opened_at, true)}${s.captured_by?` by ${s.captured_by}`:""}${s.notes?` · ${s.notes}`:""}`;
+    $("tbSoFar").textContent = `P ${qm(s.total)}`;
+    const rounds = s.rounds||[];
+    $("tbLogSum").textContent = `Rounds served (${rounds.length})`;
+    $("tbLog").innerHTML = rounds.length ? rounds.slice().reverse().map(r=>`<div class="rd"><div class="t">${esc(tbTime(r.at, true))}${r.by?` · ${esc(r.by)}`:""}</div>${(r.items||[]).map(i=>`${Number(i.qty)<0?"Removed ":""}${Math.abs(Number(i.qty))} × ${esc(i.description)}`).join(" · ")}</div>`).join("") : `<p class="hint">No rounds yet.</p>`;
+    renderTabGrid(); renderTabRound();
+  }
+  $("tb-search").addEventListener("input", renderTabGrid);
+  $("tbGrid").addEventListener("click", e=>{ const b = e.target.closest("[data-tbadd]"); if(!b) return; const pr = prices.find(x=>x.id===b.dataset.tbadd); if(!pr) return;
+    const ex = tbRound.find(i=>i.description===pr.description && i.unit_price===Number(pr.unit_price));
+    if(ex) ex.qty += 1; else tbRound.push({qty:1, description:pr.description, unit_price:Number(pr.unit_price)}); renderTabRound(); });
+  $("tbRound").addEventListener("click", e=>{
+    const q = e.target.closest("[data-tbq]"); if(q){ const i = tbRound[+q.dataset.tbq]; i.qty += +q.dataset.d; if(i.qty<=0) tbRound.splice(+q.dataset.tbq,1); renderTabRound(); return; }
+    const r = e.target.closest("[data-tbrm]"); if(r){ tbRound.splice(+r.dataset.tbrm,1); renderTabRound(); } });
+  $("tb-clear").onclick = ()=>{ tbRound = []; renderTabRound(); };
+  $("tb-add").onclick = async ()=>{
+    if(!tbRound.length || !docSaleId) return; $("tb-add").disabled = true;
+    const r = await sb.rpc("add_tab_round", {p_sale:docSaleId, p_items:tbRound});
+    if(r.error){ $("tb-add").disabled = false; toast("Couldn't add: " + (r.error.message.includes("TAB_CLOSED") ? "this tab has been closed." : r.error.message)); return; }
+    const n = tbRound.reduce((a,i)=>a+i.qty,0); tbRound = []; $("tb-search").value = "";
+    toast(`${n} item${n===1?"":"s"} added to the tab`); await loadAll(); showSale(docSaleId, true);
+  };
+  async function closeTab(how){
+    const s = sales.find(x=>x.id===docSaleId); if(!s) return;
+    if(tbRound.length && !confirm("The round you're building hasn't been added to the tab. Close without it?")) return;
+    if(!(s.items||[]).length){ toast("Nothing on this tab yet."); return; }
+    if(!confirm(`Close ${s.client_name}'s tab (${s.sale_no}) at P ${qm(s.total)}?${how==="inv"?"\n\nAn invoice will be issued for them to pay later.":""}`)) return;
+    const u = await sb.from("sales").update({tab_status:"closed", tab_closed_at:new Date().toISOString()}).eq("id", s.id);
+    if(u.error){ toast("Couldn't close: "+u.error.message); return; }
+    tbRound = [];
+    if(how==="inv"){ const ir = await sb.rpc("issue_sale_invoice", {p_sale:s.id, p_due:null}); toast(ir.error ? "Tab closed, but the invoice failed: "+ir.error.message : `Tab closed · invoice ${ir.data} issued`); }
+    else toast("Tab closed · record the payment below");
+    await loadAll(); showSale(s.id, true);
+    if(how!=="inv"){ $("sPayForm").scrollIntoView({behavior:"smooth", block:"center"}); $("sp-amt").focus(); }
+  }
+  $("tb-closepay").onclick = ()=>closeTab("pay");
+  $("tb-closeinv").onclick = ()=>closeTab("inv");
+  $("sdocRounds").addEventListener("change", ()=>{ if(docSaleId) showSale(docSaleId, true); });
   // ---- sale document (sales slip, or invoice when issued) ----
   function showSale(id, quiet){
     const s = sales.find(x=>x.id===id); if(!s) return;
@@ -3196,13 +3296,20 @@ input:disabled{opacity:.7}
     $("iListView").hidden = true; $("iEditView").hidden = true; $("iDocView").hidden = true; $("sDocView").hidden = true; $("rDocView").hidden = true; $("saleEditView").hidden = true; $("saleDocView").hidden = false;
     const paid = salePaid(s), bal = saleBal(s), fd = d => d ? d.replace(/-/g,"/") : "";
     const pays = payments.filter(p=>p.sale_id===s.id).sort((a,b)=>a.paid_on.localeCompare(b.paid_on));
-    $("sdocInvoice").hidden = !!s.invoice_no || bal <= 0.005;
+    const isOpen = s.tab_status==="open";
+    $("sdocInvoice").hidden = isOpen || !!s.invoice_no || bal <= 0.005;
+    $("tabBox").hidden = !isOpen; if(isOpen){ if(tbSale!==s.id){ tbSale = s.id; tbRound = []; $("tb-search").value = ""; } renderTabBox(s); }
+    $("sdocRoundsWrap").hidden = !(s.rounds||[]).length;
     $("sdocDelete").hidden = !isAdmin; $("sdocWho").textContent = saleWho(s);
     $("sp-date").value = todayISO(); $("sp-amt").value = bal > 0.005 ? bal : ""; $("sp-ref").value = "";
     $("sp-note").textContent = `Paid P ${qm(paid)} · to pay P ${qm(Math.max(0,bal))}`;
-    $("sPayForm").hidden = bal <= 0.005;
+    $("sPayForm").hidden = isOpen || bal <= 0.005;
     $("sPayList").innerHTML = pays.map(p=>`<div class="pr"><span>${nice(p.paid_on,{day:"numeric",month:"short",year:"numeric"})}</span><span>${esc(p.method||"Payment")}${p.reference?` · ${esc(p.reference)}`:""}</span><span class="a">${Number(p.amount)<0?"−":""}P ${qm(Math.abs(Number(p.amount)))}</span>${p.receipt_no?`<button type="button" data-sreceipt="${esc(p.id)}">Receipt</button>`:""}<button type="button" class="ghost" data-srmpay="${esc(p.id)}" aria-label="Remove payment">✕</button></div>`).join("");
-    const title = s.invoice_no ? `INVOICE NO: ${esc(s.invoice_no)}` : `SALE NO: ${esc(s.sale_no)}`;
+    const title = s.invoice_no ? `INVOICE NO: ${esc(s.invoice_no)}` : isOpen ? `OPEN TAB: ${esc(s.sale_no)}` : `SALE NO: ${esc(s.sale_no)}`;
+    const rounds = (s.rounds||[]), showRounds = rounds.length && $("sdocRounds").checked;
+    const roundsHtml = showRounds ? `<table class="rounds"><thead><tr><th style="width:120px">Served</th><th>Drinks list</th><th style="text-align:right;width:90px">Amount</th></tr></thead><tbody>${rounds.map(r=>{
+        const its = (r.items||[]).filter(i=>Number(i.qty)); const amt = its.reduce((a,i)=>a+Number(i.qty)*Number(i.unit_price),0);
+        return `<tr><td>${esc(tbTime(r.at, true))}</td><td>${its.map(i=>`${Number(i.qty)<0?"Removed ":""}${Math.abs(Number(i.qty))} × ${esc(i.description)}`).join("<br>")}</td><td style="text-align:right">${amt<0?"−":""}${qm(Math.abs(amt))}</td></tr>`; }).join("")}</tbody></table>` : "";
     $("saledoc").innerHTML = (bal <= 0.005 && Number(s.total) > 0 ? `<div class="paidstamp" aria-label="Paid in full"><div class="w">PAID</div><div class="d">IN FULL</div></div>` : "") + `
       <div class="qtop"><img src="logo.png" alt="Base Bush Lounge">
         <div class="qno"><h2>${title}</h2>${s.invoice_no?`<div><b>SALE REF: ${esc(s.sale_no)}</b></div>`:""}
@@ -3210,7 +3317,8 @@ input:disabled{opacity:.7}
       <div class="parties">
         <div><b>Base Bush Lounge</b><br>Mokolodi, Gaborone, Botswana<br>Tel: ${BBL_TEL}<br>Email: ${BBL_EMAIL}<br>www.basebushlounge.com</div>
         <div><b>To: ${esc(s.client_name)}</b>${s.client_phone?`<br>Tel: ${esc(s.client_phone)}`:""}${s.client_email?`<br>Email: ${esc(s.client_email)}`:""}</div></div>
-      ${docLines(s.items||[])}
+      ${s.is_tab && s.tab_opened_at ? `<p style="margin:0 0 8px;font-size:12px"><b>Bar tab</b> · opened ${esc(tbTime(s.tab_opened_at, true))}${s.tab_closed_at?` · closed ${esc(tbTime(s.tab_closed_at, true))}`:" · still open"}${s.notes&&false?"":""}</p>` : ""}
+      ${docLines(s.items||[])}${roundsHtml}
       <div class="bottom">${DOC_BANK}
         <div class="sums"><div><span>SUBTOTAL</span><span>${qm(s.subtotal)}</span></div><div><span>VAT${Number(s.vat_rate)?` (${Number(s.vat_rate)}%)`:""}</span><span>${qm(s.vat_amount)}</span></div>
           <div class="tot"><span>TOTAL</span><span>P${qm(s.total)}</span></div>
