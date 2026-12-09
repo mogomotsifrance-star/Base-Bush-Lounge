@@ -3265,7 +3265,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     const t = d.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
     return withDate ? `${d.toLocaleDateString("en-GB",{day:"numeric",month:"short"})} ${t}` : t; };
   const BAR = "Bar · ", SHOTS = "Bar · Spirit shots";
-  const MIXERS = ["Schweppes Tonic","Pink Tonic","Lemonade","Dry Lemon","Soda Water","Coca-Cola","Red Bull 250ml"];
+  const MIXERS = ["Schweppes Tonic","Pink Tonic","Lemonade","Dry Lemon","Soda Water","Coke (Coca-Cola)","Coca-Cola","Coke Zero","Sprite","Red Bull 250ml"];
   let tbCat = "", tbMixFor = null, tbMixDouble = false;
   const barCats = () => [...new Set(prices.filter(x=>x.active!==false && x.category.startsWith(BAR)).map(x=>x.category))];
   const catLabel = c => c.replace(BAR, "");
@@ -3319,7 +3319,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     $("tbMix").hidden = false;
     $("tbMix").innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><strong>${esc(name)}</strong><button type="button" class="ghost" data-mixx aria-label="Cancel">✕</button></div>
       <div class="opts"><button type="button" data-mixsize="1" aria-pressed="${!tbMixDouble}">Single (25ml) P ${qm(pr.unit_price)}</button><button type="button" data-mixsize="2" aria-pressed="${tbMixDouble}">Double (50ml) P ${qm(2*pr.unit_price)}</button></div>
-      <div class="opts"><button type="button" class="primary" data-mix="">Neat / on ice · P ${qm(base)}</button>${mixers.map(m=>`<button type="button" data-mix="${esc(m.id)}">+ ${esc(m.description.replace("Schweppes ",""))} · P ${qm(base+Number(m.unit_price))}</button>`).join("")}</div>`;
+      <div class="opts"><button type="button" class="primary" data-mix="">Neat / on ice · P ${qm(base)}</button>${mixers.map(m=>`<button type="button" data-mix="${esc(m.id)}">+ ${esc(m.description.replace("Schweppes ","").replace(" (Coca-Cola)",""))} · P ${qm(base+Number(m.unit_price))}</button>`).join("")}</div>`;
   }
   $("tbChips").addEventListener("click", e=>{ const b = e.target.closest("[data-tbcat]"); if(!b) return; tbCat = b.dataset.tbcat; renderTabGrid(); });
   $("tbMix").addEventListener("click", e=>{
@@ -3328,7 +3328,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     const mb = e.target.closest("[data-mix]"); if(!mb) return;
     const pr = prices.find(x=>x.id===tbMixFor); if(!pr) return;
     const name = pr.description.replace(/ - shot.*$/,""), m = mb.dataset.mix ? prices.find(x=>x.id===mb.dataset.mix) : null;
-    const desc = `${name} - ${tbMixDouble ? "double (50ml)" : "single (25ml)"}${m ? ` + ${m.description.replace("Schweppes ","")}` : ""}`;
+    const desc = `${name} - ${tbMixDouble ? "double (50ml)" : "single (25ml)"}${m ? ` + ${m.description.replace("Schweppes ","").replace(" (Coca-Cola)","")}` : ""}`;
     tbAddLine(desc, Number(pr.unit_price)*(tbMixDouble?2:1) + (m ? Number(m.unit_price) : 0));
     tbMixFor = null; $("tbMix").hidden = true;
   });
