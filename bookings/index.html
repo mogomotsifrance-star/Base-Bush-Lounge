@@ -411,6 +411,9 @@ input:disabled{opacity:.7}
 .tbgrid button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px;padding:8px 10px;min-height:56px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
 .tbgrid button:active{transform:scale(.98)}.tbgrid button .p{color:var(--muted);font-size:.85em}
 .tbround{margin-top:10px}
+.tipamt{display:inline-flex;align-items:center;gap:6px;margin:0;font-weight:500}.tipamt span{white-space:nowrap;color:var(--muted);font-size:.9em}.tipamt input{width:110px;font-size:16px;font-weight:700}
+.tbcustom{display:grid;grid-template-columns:1fr 110px auto auto;gap:6px;align-items:center;margin-top:8px;padding:10px;border:1px dashed var(--line);border-radius:10px}
+@media (max-width:560px){.tbcustom{grid-template-columns:1fr 1fr}.tbcustom input:first-child{grid-column:1/-1}}
 .tbqty{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:8px}
 .tbqty .l{font-weight:600;font-size:.9em;margin-right:2px}
 .tbqty > button{min-height:40px;min-width:40px;padding:0;font-size:1.2em}
@@ -1182,6 +1185,13 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
           <div class="tbchips" id="tbChips"></div>
           <div class="tbmix" id="tbMix" hidden></div>
           <div class="tbgrid" id="tbGrid"></div>
+          <button type="button" class="ghost" id="tb-customopen" style="margin-top:8px">+ Other item / amount</button>
+          <div class="tbcustom" id="tbCustom" hidden>
+            <input id="tbc-desc" autocomplete="off" placeholder="What is it? e.g. Platter, ice, cigarettes" aria-label="Item description">
+            <input id="tbc-price" type="number" min="0" step="0.01" inputmode="decimal" class="money" placeholder="Amount P" aria-label="Amount in Pula">
+            <button type="button" class="primary" id="tbc-add">Add</button>
+            <button type="button" class="ghost" id="tbc-cancel">Cancel</button>
+          </div>
           <div class="tbround" id="tbRound"></div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
             <button type="button" class="primary" id="tb-add" disabled>Add to tab</button>
@@ -1198,8 +1208,8 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
         <form class="paybox tipbox" id="sTipForm" novalidate hidden>
           <span class="meta"><b>Tip</b></span>
           <button type="button" class="ghost" data-tippct="0">None</button><button type="button" data-tippct="5">5%</button><button type="button" data-tippct="10">10%</button><button type="button" data-tippct="15">15%</button>
-          <input type="number" id="tip-amt" min="0" step="1" inputmode="decimal" class="money" placeholder="Tip (P)" aria-label="Tip amount (P)" style="width:120px">
-          <button type="submit" id="tip-save">Save tip</button>
+          <label class="tipamt"><span>Amount P</span><input type="number" id="tip-amt" min="0" step="0.01" inputmode="decimal" class="money" placeholder="e.g. 50" aria-label="Tip amount in Pula"></label>
+          <button type="submit" id="tip-save" class="primary">Save tip</button>
           <span class="meta" id="tip-note"></span>
         </form>
         <form class="paybox" id="sPayForm" novalidate>
@@ -3419,6 +3429,16 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     const n = Math.floor(Number(f.value)||0), k = +f.dataset.tbqi; if(n<=0) tbRound.splice(k,1); else tbRound[k].qty = n; renderTabRound(); });
   $("tbRound").addEventListener("focusin", e=>{ if(e.target.matches("[data-tbqi]")) e.target.select(); });
   $("tb-clear").onclick = ()=>{ tbRound = []; renderTabRound(); };
+  $("tb-customopen").onclick = ()=>{ $("tbCustom").hidden = false; $("tb-customopen").hidden = true; $("tbc-desc").focus(); };
+  $("tbc-cancel").onclick = ()=>{ $("tbCustom").hidden = true; $("tb-customopen").hidden = false; $("tbc-desc").value = ""; $("tbc-price").value = ""; };
+  $("tbc-add").onclick = ()=>{
+    const d = $("tbc-desc").value.trim(), pr = Math.round(Number($("tbc-price").value||0)*100)/100;
+    if(!d){ toast("Say what the item is."); $("tbc-desc").focus(); return; }
+    if(!(pr>0)){ toast("Enter the amount in Pula."); $("tbc-price").focus(); return; }
+    tbAddLine(d, pr); $("tbc-cancel").onclick();
+  };
+  ["tbc-desc","tbc-price"].forEach(id=>$(id).addEventListener("keydown", e=>{ if(e.key==="Enter"){ e.preventDefault(); $("tbc-add").click(); } }));
+
   $("tbOn").addEventListener("click", async e=>{
     const b = e.target.closest("[data-tbvoid]"); if(!b || !docSaleId) return;
     const s = sales.find(x=>x.id===docSaleId); if(!s) return; const it = (s.items||[])[+b.dataset.tbvoid]; if(!it) return;
