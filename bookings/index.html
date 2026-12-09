@@ -405,7 +405,8 @@ input:disabled{opacity:.7}
 #rdoc{position:relative}
 .tabbox{border:2px solid var(--leaf)}
 .tabhead{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:10px}
-.tbtotal{text-align:right}.tbtotal span{display:block;color:var(--muted);font-size:.85em}.tbtotal strong{font-size:1.4em}
+.tbtotal{text-align:right;white-space:nowrap;display:flex;align-items:baseline;gap:8px;flex-shrink:0}.tbtotal span{color:var(--muted);font-size:.9em}.tbtotal strong{font-size:1.3em}
+@media (max-width:560px){.tabhead{flex-direction:column}.tbtotal{align-self:stretch;justify-content:space-between;padding:8px 12px;border-radius:8px;background:var(--bg)}}
 .tbgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin-top:8px;max-height:380px;overflow:auto}
 .tbgrid button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px;padding:8px 10px;min-height:56px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
 .tbgrid button:active{transform:scale(.98)}.tbgrid button .p{color:var(--muted);font-size:.85em}
