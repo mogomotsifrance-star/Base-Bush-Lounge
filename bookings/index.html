@@ -1166,6 +1166,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
             <button type="button" class="primary" id="tb-add" disabled>Add to tab</button>
             <button type="button" class="ghost" id="tb-clear" hidden>Clear</button>
+            <button type="button" id="tb-save">Save tab · continue later</button>
             <span style="flex:1"></span>
             <button type="button" id="tb-closepay">Close tab · take payment</button>
             <button type="button" id="tb-closeinv">Close tab · issue invoice</button>
@@ -3272,8 +3273,13 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
   function itemSearch(q, limit){
     const words = fold(q).split(/[^a-z0-9.]+/).filter(Boolean); if(!words.length) return [];
     const act = prices.filter(x=>x.active!==false);
-    return act.map(x=>{ const d = fold(x.description), c = fold(x.category); if(!words.every(w=>d.includes(w) || c.includes(w))) return null;
-        let sc = 0; words.forEach(w=>{ if(d.startsWith(w)) sc += 3; else if(new RegExp("\\b"+w.replace(/[.]/g,"\\.")).test(d)) sc += 2; else if(d.includes(w)) sc += 1; });
+    const lev = (a,b)=>{ const m=a.length,n=b.length; if(Math.abs(m-n)>2) return 9; let prev=[...Array(n+1).keys()];
+      for(let i=1;i<=m;i++){ const cur=[i]; for(let j=1;j<=n;j++) cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1)); prev=cur; } return prev[n]; };
+    const near = (w, text) => { if(w.length < 4) return false; const tol = w.length >= 7 ? 2 : 1;
+      return text.split(/[^a-z0-9]+/).some(t=>t && (lev(w,t)<=tol || (t.length>w.length && lev(w,t.slice(0,w.length))<=tol))); };
+    return act.map(x=>{ const d = fold(x.description), c = fold(x.category); let fuzzy = 0;
+        if(!words.every(w=>{ if(d.includes(w) || c.includes(w)) return true; if(near(w,d)){ fuzzy++; return true; } return false; })) return null;
+        let sc = -fuzzy; words.forEach(w=>{ if(d.startsWith(w)) sc += 3; else if(new RegExp("\\b"+w.replace(/[.]/g,"\\.")).test(d)) sc += 2; else if(d.includes(w)) sc += 1; });
         if(x.category.startsWith("Bar · ")) sc += 0.5; return {x, sc}; })
       .filter(Boolean).sort((a,b)=>b.sc-a.sc || (a.x.sort||0)-(b.x.sort||0)).slice(0, limit||60).map(r=>r.x);
   }
@@ -3298,7 +3304,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     const list = tbItems(); let last = null, html = "";
     list.forEach(x=>{ if(!q && !tbCat && x.category!==last){ html += `<div class="gh">${esc(catLabel(x.category))}</div>`; last = x.category; }
       const shot = x.category===SHOTS;
-      html += `<button type="button" data-tbadd="${esc(x.id)}"><span>${q?hilite(x.description,q):esc(x.description)}</span><span class="p">P ${qm(x.unit_price)}${shot?" · + mixer?":""}${q?` · ${esc(catLabel(x.category))}`:""}</span></button>`; });
+      html += `<button type="button" data-tbadd="${esc(x.id)}"><span>${q?hilite(x.description,q):esc(x.description)}</span><span class="p">P ${qm(x.unit_price)}${shot||x.category==="Bar · Whiskey doubles"?" · + mixer?":""}${q?` · ${esc(catLabel(x.category))}`:""}</span></button>`; });
     $("tbCount").textContent = q ? `${list.length} found` : "";
     $("tbGrid").innerHTML = html || `<div class="empty">No drink matches “${esc(q)}”. Check the spelling, or use Edit for an item that isn't on the price list.</div>`;
   }
@@ -3326,7 +3332,11 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     tbAddLine(desc, Number(pr.unit_price)*(tbMixDouble?2:1) + (m ? Number(m.unit_price) : 0));
     tbMixFor = null; $("tbMix").hidden = true;
   });
+  const tbDraftKey = id => "bbl-tabdraft-" + id;
+  function tbSaveDraft(){ try{ if(!tbSale) return; if(tbRound.length) localStorage.setItem(tbDraftKey(tbSale), JSON.stringify(tbRound)); else localStorage.removeItem(tbDraftKey(tbSale)); }catch(e){} }
+  function tbLoadDraft(id){ try{ const v = JSON.parse(localStorage.getItem(tbDraftKey(id))||"[]"); return Array.isArray(v) ? v : []; }catch(e){ return []; } }
   function renderTabRound(){
+    tbSaveDraft();
     const tot = tbRound.reduce((a,i)=>a+i.qty*i.unit_price,0);
     $("tbRound").innerHTML = tbRound.length ? `<p class="eyebrow" style="margin:0 0 4px">This round</p>` + tbRound.map((i,n)=>`<div class="r"><span class="qb"><button type="button" class="ghost" data-tbq="${n}" data-d="-1" aria-label="One less">−</button><b>${i.qty}</b><button type="button" class="ghost" data-tbq="${n}" data-d="1" aria-label="One more">+</button></span><span>${esc(i.description)}</span><span>P ${qm(i.qty*i.unit_price)}</span><button type="button" class="ghost" data-tbrm="${n}" aria-label="Remove">✕</button></div>`).join("")
       : `<p class="hint" style="margin:0">Tap drinks above to build a round, then <b>Add to tab</b>.</p>`;
@@ -3347,6 +3357,8 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     const first = $("tbGrid").querySelector("[data-tbadd]"); if(first){ first.click(); if(!$("tbMix").hidden) return; $("tb-search").value = ""; renderTabGrid(); } });
   $("tbGrid").addEventListener("click", e=>{ const b = e.target.closest("[data-tbadd]"); if(!b) return; const pr = prices.find(x=>x.id===b.dataset.tbadd); if(!pr) return;
     if(pr.category===SHOTS){ tbMixFor = pr.id; tbMixDouble = false; renderTabMix(); $("tbMix").scrollIntoView({block:"nearest", behavior:"smooth"}); return; }
+    if(pr.category==="Bar · Whiskey doubles"){ const nm = pr.description.replace(/ - double.*$/,""), shot = prices.find(x=>x.category===SHOTS && x.active!==false && x.description.replace(/ - shot.*$/,"")===nm);
+      if(shot){ tbMixFor = shot.id; tbMixDouble = true; renderTabMix(); $("tbMix").scrollIntoView({block:"nearest", behavior:"smooth"}); return; } }
     tbAddLine(pr.description, Number(pr.unit_price)); });
   $("tbRound").addEventListener("click", e=>{
     const q = e.target.closest("[data-tbq]"); if(q){ const i = tbRound[+q.dataset.tbq]; i.qty += +q.dataset.d; if(i.qty<=0) tbRound.splice(+q.dataset.tbq,1); renderTabRound(); return; }
@@ -3354,10 +3366,24 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
   $("tb-clear").onclick = ()=>{ tbRound = []; renderTabRound(); };
   $("tb-add").onclick = async ()=>{
     if(!tbRound.length || !docSaleId) return; $("tb-add").disabled = true;
+    const n = await tbAddRound(false); if(n===false){ $("tb-add").disabled = false; return; }
+    await loadAll(); showSale(docSaleId, true);
+  };
+
+  async function tbAddRound(quiet){
+    if(!tbRound.length || !docSaleId) return true;
     const r = await sb.rpc("add_tab_round", {p_sale:docSaleId, p_items:tbRound});
-    if(r.error){ $("tb-add").disabled = false; toast("Couldn't add: " + (r.error.message.includes("TAB_CLOSED") ? "this tab has been closed." : r.error.message)); return; }
-    const n = tbRound.reduce((a,i)=>a+i.qty,0); tbRound = []; $("tb-search").value = "";
-    toast(`${n} item${n===1?"":"s"} added to the tab`); await loadAll(); showSale(docSaleId, true);
+    if(r.error){ toast("Couldn't add: " + (r.error.message.includes("TAB_CLOSED") ? "this tab has been closed." : r.error.message)); return false; }
+    const n = tbRound.reduce((a,i)=>a+i.qty,0); tbRound = []; tbSaveDraft(); $("tb-search").value = "";
+    if(!quiet) toast(`${n} item${n===1?"":"s"} added to the tab`); return n;
+  }
+  $("tb-save").onclick = async ()=>{
+    const s = sales.find(x=>x.id===docSaleId); if(!s) return; $("tb-save").disabled = true;
+    const n = await tbAddRound(true); $("tb-save").disabled = false; if(n===false) return;
+    await loadAll();
+    toast(`Tab ${s.sale_no} saved for ${s.client_name}${n?` (${n} item${n===1?"":"s"} added)`:""} · find it under Open tabs`);
+    sTab = "open"; $("stabs").querySelectorAll("[data-stab]").forEach(x=>x.setAttribute("aria-selected", x.dataset.stab==="open"?"true":"false"));
+    showIList(); renderSales(); $("salesPanel").scrollIntoView({behavior:"smooth", block:"start"});
   };
   async function closeTab(how){
     const s = sales.find(x=>x.id===docSaleId); if(!s) return;
@@ -3366,7 +3392,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     if(!confirm(`Close ${s.client_name}'s tab (${s.sale_no}) at P ${qm(s.total)}?${how==="inv"?"\n\nAn invoice will be issued for them to pay later.":""}`)) return;
     const u = await sb.from("sales").update({tab_status:"closed", tab_closed_at:new Date().toISOString()}).eq("id", s.id);
     if(u.error){ toast("Couldn't close: "+u.error.message); return; }
-    tbRound = [];
+    tbRound = []; tbSaveDraft();
     if(how==="inv"){ const ir = await sb.rpc("issue_sale_invoice", {p_sale:s.id, p_due:null}); toast(ir.error ? "Tab closed, but the invoice failed: "+ir.error.message : `Tab closed · invoice ${ir.data} issued`); }
     else toast("Tab closed · record the payment below");
     await loadAll(); showSale(s.id, true);
@@ -3384,7 +3410,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     const pays = payments.filter(p=>p.sale_id===s.id).sort((a,b)=>a.paid_on.localeCompare(b.paid_on));
     const isOpen = s.tab_status==="open";
     $("sdocInvoice").hidden = isOpen || !!s.invoice_no || bal <= 0.005;
-    $("tabBox").hidden = !isOpen; if(isOpen){ if(tbSale!==s.id){ tbSale = s.id; tbRound = []; $("tb-search").value = ""; } renderTabBox(s); }
+    $("tabBox").hidden = !isOpen; if(isOpen){ if(tbSale!==s.id){ tbSale = s.id; tbRound = tbLoadDraft(s.id); $("tb-search").value = ""; if(tbRound.length) setTimeout(()=>toast("Unsaved drinks from earlier are back in “This round” — tap Add to tab or Save tab."), 50); } renderTabBox(s); }
     $("sdocRoundsWrap").hidden = !(s.rounds||[]).length;
     $("sdocDelete").hidden = !isAdmin; $("sdocWho").textContent = saleWho(s);
     $("sp-date").value = todayISO(); $("sp-amt").value = bal > 0.005 ? bal : ""; $("sp-ref").value = "";
@@ -3414,7 +3440,9 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     document.title = `${s.invoice_no||s.sale_no} · Base Bush Lounge`;
     if(!quiet) window.scrollTo(0,0);
   }
-  $("sdocBack").onclick = ()=>{ showIList(); window.scrollTo(0,0); };
+  $("sdocBack").onclick = ()=>{
+    if(!$("tabBox").hidden && tbRound.length && !confirm("This round hasn't been added to the tab yet. It will be kept on this device for later — leave anyway?\n\n(Tip: tap “Save tab · continue later” to add it now.)")) return;
+    showIList(); window.scrollTo(0,0); };
   $("sdocEdit").onclick = ()=>{ const s = sales.find(x=>x.id===docSaleId); if(s) openSale(s); };
   $("sdocPrint2").onclick = ()=>window.print();
   $("sdocPrint").onclick = e=>{ const s = sales.find(x=>x.id===docSaleId); if(!s) return;
