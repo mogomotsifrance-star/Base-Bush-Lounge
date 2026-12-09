@@ -3261,7 +3261,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
 
 
   // ---- bar tabs ----
-  const SHOW_SERVED_TIMES = false; // times served are hidden on client documents for now
+  const SHOW_SERVED_TIMES = true; // show times served (drinks by round, opened/closed) on client documents
 
   let tbSale = null, tbRound = [], tbPending = null;
   const tbTime = (iso, withDate) => { if(!iso) return ""; const d = new Date(iso);
