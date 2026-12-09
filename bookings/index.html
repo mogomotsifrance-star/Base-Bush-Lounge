@@ -3286,6 +3286,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
   const BAR = "Bar · ", SHOTS = "Bar · Spirit shots";
   const isSpiritDouble = c => /^Bar · .*doubles$/.test(c||"") && c!=="Bar · Gin doubles";
   const MIXERS = ["Schweppes Tonic","Pink Tonic","Lemonade","Dry Lemon","Soda Water","Coke (Coca-Cola)","Coca-Cola","Coke Zero","Sprite","Red Bull 250ml"];
+  const JUICE_MIXERS = ["Orange juice","Cranberry juice","Pineapple juice","Apple juice","Mango juice","Passion Fruit juice","Guava juice"];
   let tbCat = "", tbMixFor = null, tbMixDouble = false;
   const barCats = () => [...new Set(prices.filter(x=>x.active!==false && x.category.startsWith(BAR)).map(x=>x.category))];
   const catLabel = c => c.replace(BAR, "");
@@ -3347,11 +3348,13 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
   function renderTabMix(){
     const pr = prices.find(x=>x.id===tbMixFor); if(!pr){ $("tbMix").hidden = true; return; }
     const name = pr.description.replace(/ - shot.*$/,""), base = Number(pr.unit_price) * (tbMixDouble ? 2 : 1);
-    const mixers = MIXERS.map(m=>prices.find(x=>x.category==="Bar · Soft drinks & mixers" && x.description===m)).filter(Boolean);
+    const mixers = MIXERS.map(m=>prices.find(x=>x.category==="Bar · Soft drinks & mixers" && x.active!==false && x.description===m)).filter(Boolean);
+    const juices = JUICE_MIXERS.map(m=>prices.find(x=>x.category==="Bar · Juices" && x.active!==false && x.description===m)).filter(Boolean);
     $("tbMix").hidden = false;
     $("tbMix").innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><strong>${esc(name)}</strong><button type="button" class="ghost" data-mixx aria-label="Cancel">✕</button></div>
       <div class="opts"><button type="button" data-mixsize="1" aria-pressed="${!tbMixDouble}">Single (25ml) P ${qm(pr.unit_price)}</button><button type="button" data-mixsize="2" aria-pressed="${tbMixDouble}">Double (50ml) P ${qm(2*pr.unit_price)}</button></div>
-      <div class="opts"><button type="button" class="primary" data-mix="">Neat / on ice · P ${qm(base)}</button>${mixers.map(m=>`<button type="button" data-mix="${esc(m.id)}">+ ${esc(m.description.replace("Schweppes ","").replace(" (Coca-Cola)",""))} · P ${qm(base+Number(m.unit_price))}</button>`).join("")}</div>`;
+      <div class="opts"><button type="button" class="primary" data-mix="">Neat / on ice · P ${qm(base)}</button>${mixers.map(m=>`<button type="button" data-mix="${esc(m.id)}">+ ${esc(m.description.replace("Schweppes ","").replace(" (Coca-Cola)",""))} · P ${qm(base+Number(m.unit_price))}</button>`).join("")}</div>
+      ${juices.length ? `<p class="eyebrow" style="margin:10px 0 0">With juice</p><div class="opts">${juices.map(m=>`<button type="button" data-mix="${esc(m.id)}">+ ${esc(m.description)} · P ${qm(base+Number(m.unit_price))}</button>`).join("")}</div>` : ""}`;
   }
   $("tbChips").addEventListener("click", e=>{ const b = e.target.closest("[data-tbcat]"); if(!b) return; tbCat = b.dataset.tbcat; renderTabGrid(); });
   $("tbMix").addEventListener("click", e=>{
