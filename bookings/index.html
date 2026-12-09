@@ -403,6 +403,11 @@ input:disabled{opacity:.7}
 .qdoc .rsign{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:28px;font-size:11.5px}
 .qdoc .rsign div{border-top:1px solid #111;padding-top:6px}
 #rdoc{position:relative}
+.cpick{display:flex;flex-direction:column;gap:4px;margin-top:8px;max-height:260px;overflow:auto}
+.cpick button{display:flex;justify-content:space-between;gap:10px;text-align:left;width:100%;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:9px 12px;min-height:44px}
+.cpick button:hover,.cpick button:focus-visible{border-color:var(--leaf)}
+.cpick .m{color:var(--muted);font-size:.86em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cpicked{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;padding:10px 12px;border:1px solid var(--leaf);border-radius:8px;background:var(--bg)}
 @media screen{#saledoc{position:relative;margin-top:12px}}
 .menubtns{display:inline-flex;gap:6px;align-items:center;padding-left:8px;margin-left:2px;border-left:1px solid var(--line)}
 .menubtns button::before{content:"";display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:-2px;background:currentColor;
@@ -1066,13 +1071,21 @@ input:disabled{opacity:.7}
       </header>
       <form id="saleForm" novalidate class="view">
         <section class="panel"><p class="eyebrow">Client</p><h3>Who is buying</h3>
-          <label>Client<select id="s-client" aria-label="Pick an existing client or add a new one"></select></label>
-          <div class="row" style="margin-top:10px">
-            <label>Client name<input id="s-name" list="clientList" autocomplete="off" required placeholder="Name of the person or company"></label>
+          <div class="tabs" role="tablist" id="sClientMode" style="display:inline-flex;margin-bottom:12px">
+            <button type="button" role="tab" data-cmode="existing" aria-selected="true">Our clients</button>
+            <button type="button" role="tab" data-cmode="new" aria-selected="false">+ New client</button>
+          </div>
+          <div id="sExistingPane">
+            <input type="search" id="s-csearch" autocomplete="off" placeholder="Search captured clients by name, company or phone" aria-label="Search captured clients">
+            <div class="cpick" id="sClientResults" role="listbox" aria-label="Captured clients"></div>
+            <div class="cpicked" id="sPicked" hidden></div>
+          </div>
+          <div class="row" style="margin-top:10px" id="sClientFields">
+            <label>Client name<input id="s-name" autocomplete="off" required placeholder="Name of the person or company"></label>
             <label>Phone (optional)<input id="s-phone" type="tel" autocomplete="off" inputmode="tel"></label>
             <label>Email (optional)<input id="s-email" type="email" autocomplete="off"></label>
-            <label>Date<input id="s-date" type="date"></label>
           </div>
+          <div class="row" style="margin-top:10px"><label>Date<input id="s-date" type="date"></label></div>
           <label class="check" id="s-savewrap" style="margin-top:10px"><input type="checkbox" id="s-saveclient" checked> Save to the client list</label>
           <p class="hint" id="sClientHint" hidden></p>
         </section>
@@ -3002,24 +3015,46 @@ input:disabled{opacity:.7}
 
   // ================= WALK-IN SALES (no quote) =================
   let sItems = [], sEditingId = null, docSaleId = null, sTab = "all", sClientId = null;
-  function sClientOptions(){
-    const list = [...clients].sort((a,b)=>a.name.localeCompare(b.name));
-    $("s-client").innerHTML = `<option value="">+ New client (type details below)</option>` +
-      (list.length ? `<optgroup label="Existing clients">${list.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}${c.company&&c.company!==c.name?` · ${esc(c.company)}`:""}${c.phone?` · ${esc(c.phone)}`:""}</option>`).join("")}</optgroup>` : "");
+  let sMode = "existing";
+  function sClientMeta(c){ return [c.company&&c.company!==c.name?c.company:"", c.phone||"", c.email||""].filter(Boolean).join(" · "); }
+  function sRenderResults(){
+    const q = ($("s-csearch").value||"").trim().toLowerCase();
+    const list = [...clients].filter(c=>!q || [c.name,c.company,c.phone,c.email].some(v=>String(v||"").toLowerCase().includes(q)))
+      .sort((a,b)=>a.name.localeCompare(b.name)).slice(0, q ? 50 : 30);
+    $("sClientResults").innerHTML = list.length ? list.map(c=>`<button type="button" role="option" data-pickc="${esc(c.id)}"><strong>${esc(c.name)}</strong><span class="m">${esc(sClientMeta(c))}</span></button>`).join("")
+      : `<div class="empty">${clients.length ? "No captured client matches." : "No clients captured yet."} <button type="button" class="ghost" data-cmode-go="new">+ Add “${esc($("s-csearch").value.trim()||"new client")}” as a new client</button></div>`;
+  }
+  function sSetMode(m){
+    sMode = m;
+    $("sClientMode").querySelectorAll("[data-cmode]").forEach(x=>x.setAttribute("aria-selected", x.dataset.cmode===m?"true":"false"));
+    $("sExistingPane").hidden = m!=="existing";
+    const picked = m==="existing" && !!sClientId;
+    $("sClientResults").hidden = picked; $("s-csearch").hidden = picked; $("sPicked").hidden = !picked;
+    $("sClientFields").hidden = m==="existing" && !picked;
+    $("s-name").readOnly = m==="existing";
+    $("s-savewrap").hidden = m!=="new"; $("sClientHint").hidden = !picked;
+    if(picked) $("sClientHint").textContent = "A new phone or email typed here updates this client's record.";
+    if(m==="existing" && !picked) sRenderResults();
   }
   function sSetClient(c){
-    sClientId = c?.id || null; $("s-client").value = sClientId || "";
-    if(c){ $("s-name").value = c.name||""; $("s-phone").value = c.phone||""; $("s-email").value = c.email||""; }
-    $("s-savewrap").hidden = !!sClientId; $("sClientHint").hidden = !sClientId;
-    if(sClientId) $("sClientHint").textContent = "Existing client. New phone or email typed here updates their record.";
+    sClientId = c?.id || null;
+    if(c){ $("s-name").value = c.name||""; $("s-phone").value = c.phone||""; $("s-email").value = c.email||"";
+      $("sPicked").innerHTML = `<div><strong>${esc(c.name)}</strong><div class="sub2">${esc(sClientMeta(c))}</div></div><button type="button" class="ghost" id="sChangeClient">Change</button>`; }
+    sSetMode(c ? "existing" : sMode);
   }
-  $("s-client").addEventListener("change", e=>{
-    const c = clientById(e.target.value);
-    if(c) sSetClient(c); else { sSetClient(null); $("s-name").value = ""; $("s-phone").value = ""; $("s-email").value = ""; $("s-name").focus(); } });
-  $("s-name").addEventListener("input", ()=>{ const cur = clientById(sClientId);
-    if(cur && cur.name.trim().toLowerCase()!==$("s-name").value.trim().toLowerCase()) sSetClient(null); });
-  $("s-name").addEventListener("change", ()=>{ if(sClientId) return; const n = $("s-name").value.trim().toLowerCase();
-    const c = clients.find(x=>x.name.trim().toLowerCase()===n); if(c) sSetClient(c); });
+  $("sClientMode").addEventListener("click", e=>{ const t = e.target.closest("[data-cmode]"); if(!t) return;
+    if(t.dataset.cmode==="new"){ sClientId = null; $("s-name").value = ""; $("s-phone").value = ""; $("s-email").value = ""; sSetMode("new"); $("s-name").focus(); }
+    else { sSetMode("existing"); if(!sClientId) $("s-csearch").focus(); } });
+  $("s-csearch").addEventListener("input", sRenderResults);
+  $("sClientResults").addEventListener("click", e=>{
+    const go = e.target.closest("[data-cmode-go]");
+    if(go){ const typed = $("s-csearch").value.trim(); sClientId = null; $("s-name").value = typed; $("s-phone").value = ""; $("s-email").value = ""; sSetMode("new"); $(typed ? "s-phone" : "s-name").focus(); return; }
+    const b = e.target.closest("[data-pickc]"); if(b) sSetClient(clientById(b.dataset.pickc)); });
+  $("sPicked").addEventListener("click", e=>{ if(!e.target.closest("#sChangeClient")) return;
+    sClientId = null; $("s-name").value = ""; $("s-phone").value = ""; $("s-email").value = ""; $("s-csearch").value = ""; sSetMode("existing"); $("s-csearch").focus(); });
+  $("s-name").addEventListener("change", ()=>{ if(sMode!=="new") return; const n = $("s-name").value.trim().toLowerCase();
+    const c = clients.find(x=>x.name.trim().toLowerCase()===n);
+    if(c && confirm(`${c.name} is already a captured client. Use their record?`)) sSetClient(c); });
   const salePaid = s => Math.round(payments.filter(p=>p.sale_id===s.id).reduce((a,p)=>a+Number(p.amount),0)*100)/100;
   const saleBal = s => Math.round((Number(s.total) - salePaid(s))*100)/100;
   const saleWho = s => [s.captured_by ? `Captured by ${s.captured_by}` : "", s.edited_by ? `edited by ${s.edited_by}${s.edited_at ? ` ${nice(s.edited_at.slice(0,10),{day:"numeric",month:"short"})}` : ""}` : ""].filter(Boolean).join(" · ");
@@ -3061,11 +3096,12 @@ input:disabled{opacity:.7}
     $("iListView").hidden = true; $("iEditView").hidden = true; $("iDocView").hidden = true; $("sDocView").hidden = true; $("rDocView").hidden = true; $("saleDocView").hidden = true; $("saleEditView").hidden = false;
     $("seTitle").textContent = s ? `Edit ${s.sale_no}` : "New sale";
     $("seWho").textContent = s ? (saleWho(s) || "Any staff member can edit this sale.") : "";
-    sClientOptions(); $("s-saveclient").checked = true;
+    $("s-saveclient").checked = true; $("s-csearch").value = ""; sClientId = null;
     $("s-name").value = s?.client_name || ""; $("s-phone").value = s?.client_phone || ""; $("s-email").value = s?.client_email || "";
-    sSetClient(s?.client_id ? clientById(s.client_id) : null);
-    if(s?.client_id && !clientById(s.client_id)) sClientId = null;
-    if(s && !s.client_id) $("s-saveclient").checked = false;
+    const sc = s?.client_id ? clientById(s.client_id) : null;
+    if(sc){ sSetClient(sc); $("s-name").value = s.client_name || sc.name; $("s-phone").value = s.client_phone || ""; $("s-email").value = s.client_email || ""; }
+    else if(s){ $("s-saveclient").checked = false; sSetMode("new"); }
+    else sSetMode("existing");
     $("s-date").value = s?.sale_date || todayISO(); $("s-vatrate").value = s ? Number(s.vat_rate) : 0; $("s-notes").value = s?.notes || "";
     $("s-ref").value = ""; $("s-paid").value = ""; $("s-due").value = s?.due_date || iso(new Date(Date.now()+7*86400000));
     sItems = (s?.items||[]).map(i=>({qty:Number(i.qty)||0, description:i.description||"", unit_price:Number(i.unit_price)||0}));
@@ -3074,7 +3110,7 @@ input:disabled{opacity:.7}
     $("sPayPanel").hidden = !!(s && (paidAlready > 0.005 || s.invoice_no));
     $("sSavePaid").hidden = $("sSaveInvoice").hidden = $("sPayPanel").hidden;
     $("sSaveOnly").textContent = $("sPayPanel").hidden ? "Save changes" : "Save only";
-    renderSItems(); window.scrollTo(0,0); if(!s) $("s-name").focus();
+    renderSItems(); window.scrollTo(0,0); if(!s) $("s-csearch").focus();
   }
   function renderSItems(){
     $("sItems").innerHTML = `<div class="irow head"><span>Qty</span><span>Description</span><span>Unit price (P)</span><span style="text-align:right">Amount</span><span></span></div>` +
@@ -3109,7 +3145,7 @@ input:disabled{opacity:.7}
   $("sItems").addEventListener("click", e=>{ const r = e.target.closest("[data-srm]"); if(!r) return; sItems.splice(+r.dataset.srm,1); renderSItems(); });
   async function saveSale(mode){   // mode: "paid" | "invoice" | "save"
     const name = $("s-name").value.trim();
-    if(!name){ toast("Add the client's name."); $("s-name").focus(); return; }
+    if(!name){ toast(sMode==="existing" ? "Pick one of our clients, or tap “+ New client”." : "Add the client's name."); (sMode==="existing" ? $("s-csearch") : $("s-name")).focus(); return; }
     const items = sItems.filter(i=>i.description.trim() && i.qty).map(i=>({qty:i.qty, description:i.description.trim(), unit_price:i.unit_price}));
     if(!items.length){ toast("Add at least one item."); $("s-addprice").focus(); return; }
     const btns = ["sSavePaid","sSaveInvoice","sSaveOnly"].map($); btns.forEach(b=>b.disabled=true);
