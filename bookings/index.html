@@ -411,6 +411,15 @@ input:disabled{opacity:.7}
 .tbgrid button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px;padding:8px 10px;min-height:56px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
 .tbgrid button:active{transform:scale(.98)}.tbgrid button .p{color:var(--muted);font-size:.85em}
 .tbround{margin-top:10px}
+.tbqty{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:8px}
+.tbqty .l{font-weight:600;font-size:.9em;margin-right:2px}
+.tbqty > button{min-height:40px;min-width:40px;padding:0;font-size:1.2em}
+.tbqty input{width:64px;min-height:40px;text-align:center;font-size:16px;font-weight:700}
+.tbqty .quick{display:flex;gap:4px;flex-wrap:wrap}
+.tbqty .quick button{min-height:36px;padding:2px 10px;border-radius:999px}
+.tbqty .quick button[aria-pressed="true"]{background:var(--leaf);border-color:var(--leaf);color:#fff}
+.tbqty.on input{border-color:var(--leaf);background:#ecfdf3}
+.tbround .qb input{width:52px;min-height:34px;text-align:center;font-weight:700;font-size:16px;padding:2px}
 .isearch{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:6px;background:var(--surface);padding:4px 0}
 .isearch .ic{position:absolute;left:12px;font-size:.95em;opacity:.6;pointer-events:none}
 .isearch input{flex:1;padding-left:36px;font-size:16px;min-height:46px}
@@ -1160,6 +1169,13 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
           <div class="tabhead"><div><p class="eyebrow" style="color:var(--leaf)">● Open bar tab</p><h3 id="tbTitle">Tab</h3><p class="sub2" id="tbMeta"></p></div>
             <div class="tbtotal"><span>Tab so far</span><strong id="tbSoFar">P 0.00</strong></div></div>
           <div class="isearch"><span class="ic" aria-hidden="true">🔍</span><input type="search" id="tb-search" autocomplete="off" enterkeyhint="done" placeholder="Search drinks… e.g. fanta, hendricks, castle lite" aria-label="Search drinks to add"><span class="cnt" id="tbCount"></span></div>
+          <div class="tbqty" id="tbQtyBar" role="group" aria-label="Quantity to add">
+            <span class="l">Quantity</span>
+            <button type="button" class="ghost" data-tbqty="-1" aria-label="Less">−</button>
+            <input type="number" id="tb-qty" min="1" step="1" value="1" inputmode="numeric" aria-label="Quantity to add">
+            <button type="button" class="ghost" data-tbqty="+1" aria-label="More">+</button>
+            <span class="quick"><button type="button" data-tbqset="1">×1</button><button type="button" data-tbqset="2">×2</button><button type="button" data-tbqset="3">×3</button><button type="button" data-tbqset="4">×4</button><button type="button" data-tbqset="6">×6</button><button type="button" data-tbqset="12">×12</button></span>
+          </div>
           <div class="tbchips" id="tbChips"></div>
           <div class="tbmix" id="tbMix" hidden></div>
           <div class="tbgrid" id="tbGrid"></div>
@@ -3311,10 +3327,22 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     $("tbCount").textContent = q ? `${list.length} found` : "";
     $("tbGrid").innerHTML = html || `<div class="empty">No drink matches “${esc(q)}”. Check the spelling, or use Edit for an item that isn't on the price list.</div>`;
   }
+  const tbQty = () => Math.max(1, Math.floor(Number($("tb-qty").value)||1));
+  function tbSetQty(n){ $("tb-qty").value = Math.max(1, Math.floor(n)||1); tbQtyUI(); }
+  function tbQtyUI(){ const q = tbQty(); $("tbQtyBar").classList.toggle("on", q>1);
+    $("tbQtyBar").querySelectorAll("[data-tbqset]").forEach(b=>b.setAttribute("aria-pressed", String(+b.dataset.tbqset===q))); }
   function tbAddLine(description, unit_price){
+    const n = tbQty();
     const ex = tbRound.find(i=>i.description===description && i.unit_price===unit_price);
-    if(ex) ex.qty += 1; else tbRound.push({qty:1, description, unit_price}); renderTabRound();
+    if(ex) ex.qty += n; else tbRound.push({qty:n, description, unit_price});
+    if(n>1) toast(`${n} × ${description} added to this round`);
+    tbSetQty(1); renderTabRound();
   }
+  $("tbQtyBar").addEventListener("click", e=>{
+    const d = e.target.closest("[data-tbqty]"); if(d){ tbSetQty(tbQty() + Number(d.dataset.tbqty)); return; }
+    const q = e.target.closest("[data-tbqset]"); if(q) tbSetQty(+q.dataset.tbqset); });
+  $("tb-qty").addEventListener("input", tbQtyUI);
+  $("tb-qty").addEventListener("focus", e=>e.target.select());
   function renderTabMix(){
     const pr = prices.find(x=>x.id===tbMixFor); if(!pr){ $("tbMix").hidden = true; return; }
     const name = pr.description.replace(/ - shot.*$/,""), base = Number(pr.unit_price) * (tbMixDouble ? 2 : 1);
@@ -3341,7 +3369,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
   function renderTabRound(){
     tbSaveDraft();
     const tot = tbRound.reduce((a,i)=>a+i.qty*i.unit_price,0);
-    $("tbRound").innerHTML = tbRound.length ? `<p class="eyebrow" style="margin:0 0 4px">This round</p>` + tbRound.map((i,n)=>`<div class="r"><span class="qb"><button type="button" class="ghost" data-tbq="${n}" data-d="-1" aria-label="One less">−</button><b>${i.qty}</b><button type="button" class="ghost" data-tbq="${n}" data-d="1" aria-label="One more">+</button></span><span>${esc(i.description)}</span><span>P ${qm(i.qty*i.unit_price)}</span><button type="button" class="ghost" data-tbrm="${n}" aria-label="Remove">✕</button></div>`).join("")
+    $("tbRound").innerHTML = tbRound.length ? `<p class="eyebrow" style="margin:0 0 4px">This round</p>` + tbRound.map((i,n)=>`<div class="r"><span class="qb"><button type="button" class="ghost" data-tbq="${n}" data-d="-1" aria-label="One less">−</button><input type="number" min="0" step="1" inputmode="numeric" value="${i.qty}" data-tbqi="${n}" aria-label="Quantity of ${esc(i.description)}"><button type="button" class="ghost" data-tbq="${n}" data-d="1" aria-label="One more">+</button></span><span>${esc(i.description)}</span><span>P ${qm(i.qty*i.unit_price)}</span><button type="button" class="ghost" data-tbrm="${n}" aria-label="Remove">✕</button></div>`).join("")
       : `<p class="hint" style="margin:0">Tap drinks above to build a round, then <b>Add to tab</b>.</p>`;
     $("tb-add").disabled = !tbRound.length; $("tb-clear").hidden = !tbRound.length;
     $("tb-add").textContent = tbRound.length ? `Add to tab · P ${qm(tot)}` : "Add to tab";
@@ -3353,7 +3381,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     const rounds = s.rounds||[];
     $("tbLogSum").textContent = `Rounds served (${rounds.length})`;
     $("tbLog").innerHTML = rounds.length ? rounds.slice().reverse().map(r=>`<div class="rd"><div class="t">${esc(tbTime(r.at, true))}${r.by?` · ${esc(r.by)}`:""}</div>${(r.items||[]).map(i=>`${Number(i.qty)<0?"Removed ":""}${Math.abs(Number(i.qty))} × ${esc(i.description)}`).join(" · ")}</div>`).join("") : `<p class="hint">No rounds yet.</p>`;
-    renderTabGrid(); renderTabRound();
+    renderTabGrid(); renderTabRound(); tbQtyUI();
   }
   $("tb-search").addEventListener("input", renderTabGrid);
   $("tb-search").addEventListener("keydown", e=>{ if(e.key!=="Enter") return; e.preventDefault();
@@ -3366,6 +3394,9 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
   $("tbRound").addEventListener("click", e=>{
     const q = e.target.closest("[data-tbq]"); if(q){ const i = tbRound[+q.dataset.tbq]; i.qty += +q.dataset.d; if(i.qty<=0) tbRound.splice(+q.dataset.tbq,1); renderTabRound(); return; }
     const r = e.target.closest("[data-tbrm]"); if(r){ tbRound.splice(+r.dataset.tbrm,1); renderTabRound(); } });
+  $("tbRound").addEventListener("change", e=>{ const f = e.target.closest("[data-tbqi]"); if(!f) return;
+    const n = Math.floor(Number(f.value)||0), k = +f.dataset.tbqi; if(n<=0) tbRound.splice(k,1); else tbRound[k].qty = n; renderTabRound(); });
+  $("tbRound").addEventListener("focusin", e=>{ if(e.target.matches("[data-tbqi]")) e.target.select(); });
   $("tb-clear").onclick = ()=>{ tbRound = []; renderTabRound(); };
   $("tb-add").onclick = async ()=>{
     if(!tbRound.length || !docSaleId) return; $("tb-add").disabled = true;
