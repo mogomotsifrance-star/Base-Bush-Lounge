@@ -434,7 +434,10 @@ input:disabled{opacity:.7}
 .tbmix .opts button[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
 .tbround .r{display:grid;grid-template-columns:auto 1fr auto auto;gap:8px;align-items:center;padding:6px 0;border-bottom:1px dashed var(--line)}
 .tbround .qb{display:inline-flex;align-items:center;gap:4px}.tbround .qb button{min-height:34px;min-width:34px;padding:0}
-.tblog{margin-top:12px}.tblog summary{cursor:pointer;font-weight:600}
+.tblog{margin-top:12px}
+.tbon .r{display:grid;grid-template-columns:44px 1fr auto auto auto;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+.tbon .r b{text-align:center}.tbon .r button{min-height:36px;padding:2px 10px}
+.tbon .r .del{color:var(--danger);border-color:var(--danger)}.tblog summary{cursor:pointer;font-weight:600}
 .tblog .rd{padding:8px 0;border-bottom:1px solid var(--line)}.tblog .rd .t{color:var(--muted);font-size:.86em}
 table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}table.rounds th{background:#111;color:#fff;text-align:left;padding:6px 9px;font-weight:600}table.rounds td{padding:5px 9px;border-bottom:1px solid #e5e5e5;vertical-align:top}
 .cpick{display:flex;flex-direction:column;gap:4px;margin-top:8px;max-height:260px;overflow:auto}
@@ -1188,6 +1191,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
             <button type="button" id="tb-closepay">Close tab · take payment</button>
             <button type="button" id="tb-closeinv">Close tab · issue invoice</button>
           </div>
+          <details class="tblog" id="tbOnWrap" open><summary id="tbOnSum">On this tab</summary><div id="tbOn"></div></details>
           <details class="tblog" id="tbLogWrap"><summary id="tbLogSum">Rounds</summary><div id="tbLog"></div></details>
         </section>
         <label class="check" id="sdocRoundsWrap" hidden style="margin:0 0 8px"><input type="checkbox" id="sdocRounds" checked> Show the drinks list by round (time served) on the document</label>
@@ -3383,6 +3387,10 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     $("tbMeta").textContent = `Opened ${tbTime(s.tab_opened_at, true)}${s.captured_by?` by ${s.captured_by}`:""}${s.notes?` · ${s.notes}`:""}`;
     $("tbSoFar").textContent = `P ${qm(s.total)}`;
     const rounds = s.rounds||[];
+    const its = s.items||[];
+    $("tbOnSum").textContent = `On this tab (${its.reduce((a,i)=>a+Number(i.qty),0)} items)`;
+    $("tbOn").innerHTML = its.length ? `<div class="tbon">${its.map((i,n)=>`<div class="r"><b>${Number(i.qty)}×</b><span>${esc(i.description)}</span><span>P ${qm(Number(i.qty)*Number(i.unit_price))}</span>${Number(i.qty)>1?`<button type="button" class="ghost" data-tbvoid="${n}" data-n="1" aria-label="Remove one ${esc(i.description)}">−1</button>`:"<span></span>"}<button type="button" class="ghost del" data-tbvoid="${n}" data-n="all" aria-label="Delete ${esc(i.description)} from the tab">Delete</button></div>`).join("")}</div>`
+      : `<p class="hint">Nothing on this tab yet.</p>`;
     $("tbLogSum").textContent = `Rounds served (${rounds.length})`;
     $("tbLog").innerHTML = rounds.length ? rounds.slice().reverse().map(r=>`<div class="rd"><div class="t">${esc(tbTime(r.at, true))}${r.by?` · ${esc(r.by)}`:""}</div>${(r.items||[]).map(i=>`${Number(i.qty)<0?"Removed ":""}${Math.abs(Number(i.qty))} × ${esc(i.description)}`).join(" · ")}</div>`).join("") : `<p class="hint">No rounds yet.</p>`;
     renderTabGrid(); renderTabRound(); tbQtyUI();
@@ -3402,6 +3410,19 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     const n = Math.floor(Number(f.value)||0), k = +f.dataset.tbqi; if(n<=0) tbRound.splice(k,1); else tbRound[k].qty = n; renderTabRound(); });
   $("tbRound").addEventListener("focusin", e=>{ if(e.target.matches("[data-tbqi]")) e.target.select(); });
   $("tb-clear").onclick = ()=>{ tbRound = []; renderTabRound(); };
+  $("tbOn").addEventListener("click", async e=>{
+    const b = e.target.closest("[data-tbvoid]"); if(!b || !docSaleId) return;
+    const s = sales.find(x=>x.id===docSaleId); if(!s) return; const it = (s.items||[])[+b.dataset.tbvoid]; if(!it) return;
+    const n = b.dataset.n==="all" ? Number(it.qty) : 1;
+    if(!confirm(`Remove ${n} × ${it.description} (P ${qm(n*Number(it.unit_price))}) from ${s.client_name}'s tab?\n\nThis is recorded in the rounds log with your name.`)) return;
+    b.disabled = true;
+    const r = await rpcRetry("add_tab_round", {p_sale:s.id, p_items:[{qty:-n, description:it.description, unit_price:Number(it.unit_price)}],
+      p_round_id:(crypto.randomUUID ? crypto.randomUUID() : String(Date.now())+Math.random().toString(36).slice(2))});
+    if(r.error){ b.disabled = false; const m = String(r.error.message||r.error);
+      toast(m.includes("TAB_CLOSED") ? "This tab is closed — use Edit to change it." : isNetErr(m) ? "No connection right now — try again in a moment." : "Couldn't remove: "+m); return; }
+    toast(`Removed ${n} × ${it.description}`); await loadAll(); showSale(s.id, true);
+  });
+
   $("tb-add").onclick = async ()=>{
     if(!tbRound.length || !docSaleId) return; $("tb-add").disabled = true;
     const n = await tbAddRound(false); if(n===false){ $("tb-add").disabled = false; return; }
@@ -3485,7 +3506,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     const rounds = (s.rounds||[]), showRounds = SHOW_SERVED_TIMES && rounds.length && $("sdocRounds").checked;
     const roundsHtml = showRounds ? `<table class="rounds"><thead><tr><th style="width:120px">Served</th><th>Drinks list</th><th style="text-align:right;width:90px">Amount</th></tr></thead><tbody>${rounds.map(r=>{
         const its = (r.items||[]).filter(i=>Number(i.qty)); const amt = its.reduce((a,i)=>a+Number(i.qty)*Number(i.unit_price),0);
-        return `<tr><td>${esc(tbTime(r.at, true))}</td><td>${its.map(i=>`${Number(i.qty)<0?"Removed ":""}${Math.abs(Number(i.qty))} × ${esc(i.description)}`).join("<br>")}</td><td style="text-align:right">${amt<0?"−":""}${qm(Math.abs(amt))}</td></tr>`; }).join("")}</tbody></table>` : "";
+        return `<tr><td>${esc(tbTime(r.at, true))}${its.every(i=>Number(i.qty)<0)?"<br><i>removed</i>":""}</td><td>${its.map(i=>`${Number(i.qty)<0?"Removed ":""}${Math.abs(Number(i.qty))} × ${esc(i.description)}`).join("<br>")}</td><td style="text-align:right">${amt<0?"−":""}${qm(Math.abs(amt))}</td></tr>`; }).join("")}</tbody></table>` : "";
     $("saledoc").innerHTML = (bal <= 0.005 && Number(s.total) > 0 ? `<div class="paidstamp" aria-label="Paid in full"><div class="w">PAID</div><div class="d">IN FULL</div></div>` : "") + `
       <div class="qtop"><img src="logo.png" alt="Base Bush Lounge">
         <div class="qno"><h2>${title}</h2>${s.invoice_no?`<div><b>SALE REF: ${esc(s.sale_no)}</b></div>`:""}
