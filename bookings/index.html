@@ -397,6 +397,12 @@ input:disabled{opacity:.7}
 .newitem{display:grid;grid-template-columns:1fr 180px 140px auto auto;gap:8px;align-items:end;margin-top:8px;padding:10px;border:1px dashed var(--line);border-radius:10px}
 @media (max-width:620px){.newitem{grid-template-columns:1fr 1fr}.newitem label:first-child{grid-column:1/-1}}
 .usage td.neg{color:var(--neg,#b23a2e);font-weight:600}
+.usage td.loss{color:var(--neg,#b23a2e);font-weight:700}.usage td.gain{color:var(--amber);font-weight:700}
+.lk-st{font-size:.85em}.lk-st.auto{color:var(--leaf)}.lk-st.man{color:#3f6f7b}.lk-st.none{color:var(--muted)}.lk-st.miss{color:var(--amber);font-weight:600}
+.lk-ed{display:grid;gap:6px;margin:8px 0 4px;padding:10px;border:1px solid #3f6f7b;border-radius:10px;background:var(--bg)}
+.lk-ed .pr{display:grid;grid-template-columns:minmax(0,1fr) 110px 40px;gap:6px;align-items:center}
+.lk-ed select,.lk-ed input{min-height:42px;font-size:16px}
+#stkUnlinked:empty{display:none}
 @media (max-width:560px){.navlinks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.navlinks a{font-size:14px;padding:8px 4px}}
 @media (max-width:700px){
   #stockView .tablewrap{display:block;overflow:visible}
@@ -409,6 +415,9 @@ input:disabled{opacity:.7}
   #stockView .btable td:empty{display:none}
   #stockView .btable td input{max-width:60%}
   #stockView .btable tfoot tr{background:var(--bg)}
+  #stockView .btable td:has(.lk-ed),#stockView .btable td:has(.lk-st){display:block;grid-column:1/-1;text-align:left}
+  #stockView .btable td:has(.lk-ed)::before,#stockView .btable td:has(.lk-st)::before{display:block;margin-bottom:2px}
+  .lk-ed .pr{grid-template-columns:minmax(0,1fr) 80px 36px}
 }
 #stockView .btn{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-weight:500;text-decoration:none;margin:0}
 #stockView .btn.primary{background:#3f6f7b;border-color:#3f6f7b;color:#fff;font-weight:600}
@@ -1403,6 +1412,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
             <button type="button" role="tab" data-stk="counts" aria-selected="false">Stock takes</button>
             <button type="button" role="tab" data-stk="purchases" aria-selected="false">Bought</button>
             <button type="button" role="tab" data-stk="usage" aria-selected="false">Usage</button>
+            <button type="button" role="tab" data-stk="links" aria-selected="false">Sales links<span class="c" id="stkUnlinked"></span></button>
             <button type="button" role="tab" data-stk="items" aria-selected="false">Items</button>
           </div>
         </div>
@@ -1816,7 +1826,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
   $("listSearch").addEventListener("input", renderList);
   $("listWhen").addEventListener("change", renderList);
 
-  function render(){ renderCal(); renderDay(); renderUpcoming(); renderClients(); renderList(); renderHome(); renderQuotes(); renderPrices(); renderInvoices(); renderSales(); renderReports(); }
+  function render(){ renderCal(); renderDay(); renderUpcoming(); renderClients(); renderList(); renderHome(); renderQuotes(); renderPrices(); renderInvoices(); renderSales(); renderReports(); if(stk.loaded && !$("stockView").hidden && $("stkCountView").hidden && $("stkPurchaseView").hidden && !lkOpen) renderStock(); }
 
   // ---------- form ----------
   function readForm(){
@@ -2457,20 +2467,22 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
 
 
   // ================= STOCK =================
-  const stk = { loaded:false, items:[], counts:[], countLines:[], purchases:[], pLines:[], tab:"onhand", cat:"", q:"" };
+  const stk = { loaded:false, items:[], counts:[], countLines:[], purchases:[], pLines:[], links:[], tab:"onhand", cat:"", q:"" };
   let stkReloadT; function scheduleStockReload(){ clearTimeout(stkReloadT); stkReloadT = setTimeout(()=>loadStock(true), 400); }
   const n2 = v => Math.round(Number(v||0)*100)/100;
   const fmtQ = v => { const x = n2(v); return Number.isInteger(x) ? String(x) : x.toFixed(2).replace(/0$/,""); };
   async function loadStock(quiet){
-    const [a,b,c,d,e] = await Promise.all([
+    const [a,b,c,d,e,f] = await Promise.all([
       sb.from("stock_items").select("*").order("sort").order("name"),
       sb.from("stock_counts").select("*").order("count_date",{ascending:false}).order("created_at",{ascending:false}),
       sb.from("stock_count_lines").select("*"),
       sb.from("stock_purchases").select("*").order("invoice_date",{ascending:false}).order("created_at",{ascending:false}),
-      sb.from("stock_purchase_lines").select("*")
+      sb.from("stock_purchase_lines").select("*"),
+      sb.from("stock_links").select("*")
     ]);
     if(a.error){ if(!quiet) console.warn(a.error); return; }
-    stk.items = a.data||[]; stk.counts = b.data||[]; stk.countLines = c.data||[]; stk.purchases = d.data||[]; stk.pLines = e.data||[]; stk.loaded = true;
+    stk.items = a.data||[]; stk.counts = b.data||[]; stk.countLines = c.data||[]; stk.purchases = d.data||[]; stk.pLines = e.data||[]; stk.links = f.error ? [] : (f.data||[]); stk.loaded = true;
+    stk.counts.sort((x,y)=>y.count_date.localeCompare(x.count_date) || String(y.created_at).localeCompare(String(x.created_at)));
     const low = stkOnHand().filter(r=>r.status==="low"||r.status==="out").length;
     if($("t-low")) $("t-low").textContent = low;
     if(!$("stockView").hidden && $("stkCountView").hidden && $("stkPurchaseView").hidden) renderStock();
@@ -2478,15 +2490,64 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
   const stkItem = id => stk.items.find(x=>x.id===id);
   const stkCats = () => [...new Set(stk.items.filter(i=>i.active).map(i=>i.category))];
   const afterCount = (pu, c) => pu.invoice_date > c.count_date || (pu.invoice_date===c.count_date && pu.created_at > c.created_at);
+
+  // ---- what each sale line takes out of stock ----
+  const SHOTS_PER_BOTTLE = 30, GLASSES_PER_BOTTLE = 5;   // 750ml bottle: 25ml shots; wine: 150ml glasses
+  const MIXER_STOCK = {"tonic":"Schweppes Tonic","schweppes tonic":"Schweppes Tonic","pink tonic":"Pink Tonic","lemonade":"Lemonade","dry lemon":"Dry Lemon","soda water":"Soda Water","soda":"Soda Water","coke":"Coke (Coca-Cola)","coke (coca-cola)":"Coke (Coca-Cola)","coca-cola":"Coke (Coca-Cola)","coke zero":"Coke Zero","sprite":"Sprite","red bull 250ml":"Red Bull 250ml","red bull":"Red Bull 250ml"};
+  const stkByName = n => stk.items.find(i=>fold(i.name)===fold(n));
+  function autoParts(desc){
+    const d = String(desc||"").trim(); let m;
+    const bottle = x => stkByName(`${x} (750ml bottle)`), part = (it,q) => it ? [{item_id:it.id, qty:q}] : null;
+    const mixer = x => { const it = stkByName(MIXER_STOCK[fold(x)] || x); return it ? [{item_id:it.id, qty:1}] : []; };
+    let it = stkByName(d); if(it) return [{item_id:it.id, qty:1}];                         // beers, soft drinks… sold as they are stocked
+    if((m = /^(.+?) - bottle(?: 750ml)?$/i.exec(d))){ it = bottle(m[1]) || stkByName(`${m[1]} (bottle)`); if(it) return [{item_id:it.id, qty:1}]; }
+    if((m = /^(.+?) - glass$/i.exec(d))){ it = stkByName(`${m[1]} (bottle)`); if(it) return [{item_id:it.id, qty:1/GLASSES_PER_BOTTLE}]; }
+    if((m = /^(.+?) - shot(?: 25ml)?$/i.exec(d))) return part(bottle(m[1]), 1/SHOTS_PER_BOTTLE);
+    if((m = /^(.+?) - (single|double) \((?:25|50)ml\)(?: \+ (.+))?$/i.exec(d))){
+      const b = part(bottle(m[1]), (m[2].toLowerCase()==="double"?2:1)/SHOTS_PER_BOTTLE); if(!b) return null;
+      return m[3] ? [...b, ...mixer(m[3])] : b; }
+    if((m = /^(.+?) Gin & (tonic|lemonade) - double$/i.exec(d))){
+      const b = part(bottle(m[1]), 2/SHOTS_PER_BOTTLE); if(!b) return null; return [...b, ...mixer(m[2])]; }
+    return null;
+  }
+  // link set by staff wins; [] means "not a stock item"
+  function partsFor(desc){ const l = stk.links.find(x=>x.sale_desc===desc); if(l) return {parts:l.parts||[], how:(l.parts||[]).length?"man":"none"};
+    const a = autoParts(desc); return a ? {parts:a, how:"auto"} : {parts:null, how:"miss"}; }
+  // every drink sold, with the moment it was served (tab rounds keep their own times)
+  function saleEvents(){
+    const ev = [];
+    sales.forEach(sa=>{
+      if(sa.is_tab && (sa.rounds||[]).length) sa.rounds.forEach(r=>(r.items||[]).forEach(i=>ev.push({t:new Date(r.at).getTime(), desc:i.description, qty:Number(i.qty)||0})));
+      else (sa.items||[]).forEach(i=>ev.push({t:new Date(sa.created_at || (sa.sale_date+"T12:00:00")).getTime(), desc:i.description, qty:Number(i.qty)||0}));
+    });
+    return ev;
+  }
+  const countMoment = c => Math.min(new Date(c.created_at).getTime(), new Date(c.count_date+"T23:59:59").getTime());
+  // stock taken out by sales between two moments: {item_id: qty}, plus unlinked descriptions
+  function soldBetween(t0, t1){
+    const out = {}, miss = {};
+    saleEvents().forEach(e=>{ if(!(e.t > t0 && e.t <= t1) || !e.qty) return;
+      const pf = partsFor(e.desc);
+      if(!pf.parts){ miss[e.desc] = (miss[e.desc]||0) + e.qty; return; }
+      pf.parts.forEach(pt=>{ out[pt.item_id] = (out[pt.item_id]||0) + e.qty*Number(pt.qty); }); });
+    return {out, miss};
+  }
+  const shotsNote = (it, q) => /750ml bottle/.test(it.name) && Math.abs(q) > 0.001 ? `<div class="sub2">≈ ${Math.round(q*SHOTS_PER_BOTTLE)} tots</div>` : "";
+  function fmtFrac(q){ q = Number(q); if(Number.isInteger(q)) return String(q);
+    for(const den of [2,3,4,5,6,10,12,15,20,24,30,60]){ const k = q*den; if(Math.abs(k-Math.round(k))<1e-6) return `${Math.round(k)}/${den}`; } return String(Math.round(q*1000)/1000); }
+  function partsText(parts){ return parts.map(pt=>{ const it = stkItem(pt.item_id); return `${fmtFrac(pt.qty)} × ${it?it.name:"(removed item)"}`; }).join(" + "); }
   function stkOnHand(){
-    // estimate: latest count that includes the item + everything bought after it (sales are not deducted until the next count)
+    // estimate: latest count of the item + bought since − sold since (from tabs and walk-in sales)
+    const now = Date.now(), soldCache = {};
+    const soldSince = c => { const k = c ? c.id : "-"; if(!soldCache[k]) soldCache[k] = soldBetween(c ? countMoment(c) : 0, now).out; return soldCache[k]; };
     return stk.items.filter(i=>i.active).map(i=>{
       const lastC = stk.counts.find(c=>stk.countLines.some(l=>l.count_id===c.id && l.item_id===i.id));
       const cq = lastC ? n2(stk.countLines.find(l=>l.count_id===lastC.id && l.item_id===i.id).qty) : 0;
       const bought = stk.pLines.filter(l=>l.item_id===i.id).reduce((a,l)=>{ const pu = stk.purchases.find(p=>p.id===l.purchase_id); return a + ((pu && (!lastC || afterCount(pu,lastC))) ? Number(l.qty) : 0); }, 0);
-      const est = n2(cq + bought), cost = Number(i.unit_cost||0);
-      const status = !lastC && !bought ? "none" : est <= 0 ? "out" : (Number(i.reorder_level) > 0 && est <= Number(i.reorder_level)) ? "low" : "ok";
-      return { i, lastC, cq, bought:n2(bought), est, value:n2(est*cost), status };
+      const sold = n2(soldSince(lastC)[i.id]||0);
+      const est = n2(cq + bought - sold), cost = Number(i.unit_cost||0);
+      const status = !lastC && !bought && !sold ? "none" : est <= 0 ? "out" : (Number(i.reorder_level) > 0 && est <= Number(i.reorder_level)) ? "low" : "ok";
+      return { i, lastC, cq, bought:n2(bought), sold, est, value:n2(Math.max(0,est)*cost), status };
     });
   }
   function stkFilterList(list, getName, getCat){
@@ -2509,7 +2570,9 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
       <div class="kpi"><span class="eyebrow">Bought this month</span><b>${pula(boughtMonth)}</b><span class="meta">${stk.purchases.filter(p=>p.invoice_date>=monthStart).length} supplier invoices</span></div>
       <div class="kpi"><span class="eyebrow">Last stock takes</span><b style="font-size:1rem">${lastOpen?`Opening ${short(lastOpen.count_date)}`:"No opening yet"}</b><span class="meta">${lastClose?`Closing ${short(lastClose.count_date)}`:"No closing yet"}</span></div>`;
     $("stkTabs").querySelectorAll("[data-stk]").forEach(b=>b.setAttribute("aria-selected", String(b.dataset.stk===stk.tab)));
-    ({onhand:renderOnHand, counts:renderCounts, purchases:renderPurchases, usage:renderUsage, items:renderItems})[stk.tab]();
+    const un = unlinkedList().length; $("stkUnlinked").textContent = un ? un : "";
+    $("stkPane").onclick = null; $("stkPane").oninput = null; $("stkPane").onchange = null;
+    ({onhand:renderOnHand, counts:renderCounts, purchases:renderPurchases, usage:renderUsage, links:renderLinks, items:renderItems})[stk.tab]();
   }
   $("stkTabs").addEventListener("click", e=>{ const b = e.target.closest("[data-stk]"); if(!b) return; stk.tab = b.dataset.stk; renderStock(); });
 
@@ -2522,12 +2585,12 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     const rows = stkFilterList(stkOnHand(), r=>r.i.name, r=>r.i.category);
     const pill = r => r.status==="out" ? `<span class="pill out">Out</span>` : r.status==="low" ? `<span class="pill low">Low</span>` : r.status==="ok" ? `<span class="pill ok">OK</span>` : `<span class="pill inquired">Not counted</span>`;
     const body = rows.map(r=>`<tr><td><strong>${esc(r.i.name)}</strong><div class="sub2">${esc(r.i.category)} · ${esc(r.i.unit)}</div></td>
-      <td class="num">${r.lastC?`${fmtQ(r.cq)}<div class="sub2">${short(r.lastC.count_date)}</div>`:"—"}</td><td class="num">${r.bought?`+${fmtQ(r.bought)}`:"—"}</td>
-      <td class="num"><strong>${fmtQ(r.est)}</strong></td><td class="num">${Number(r.i.unit_cost)?qm(r.i.unit_cost):"—"}</td><td class="num">${r.value?qm(r.value):"—"}</td><td>${pill(r)}</td></tr>`).join("");
-    const html = paneTools() + `<p class="hint">On hand = last count + stock bought since. Sales aren't taken off until the next stock take.</p>
-      <div class="tablewrap"><table class="btable"><thead><tr><th>Item</th><th class="num">Last count</th><th class="num">Bought since</th><th class="num">On hand</th><th class="num">Cost (P)</th><th class="num">Value (P)</th><th></th></tr></thead>
-      <tbody>${body || `<tr><td colspan="7"><div class="empty">No items match.</div></td></tr>`}</tbody></table></div>`;
-    setPane(html, keepFocus, renderOnHand);
+      <td class="num">${r.lastC?`${fmtQ(r.cq)}<div class="sub2">${short(r.lastC.count_date)}</div>`:"—"}</td><td class="num">${r.bought?`+${fmtQ(r.bought)}`:"—"}</td><td class="num">${r.sold?`−${fmtQ(r.sold)}`:"—"}</td>
+      <td class="num"><strong>${fmtQ(Math.round(r.est*10)/10)}</strong></td><td class="num">${Number(r.i.unit_cost)?qm(r.i.unit_cost):"—"}</td><td class="num">${r.value?qm(r.value):"—"}</td><td>${pill(r)}</td></tr>`).join("");
+    const html = paneTools() + `<p class="hint">On hand = last count + stock bought since − sold since (bar tabs and walk-in sales; a shot takes 1/${SHOTS_PER_BOTTLE} of a bottle). ${unlinkedNote()}</p>
+      <div class="tablewrap"><table class="btable"><thead><tr><th>Item</th><th class="num">Last count</th><th class="num">Bought since</th><th class="num">Sold since</th><th class="num">On hand</th><th class="num">Cost (P)</th><th class="num">Value (P)</th><th></th></tr></thead>
+      <tbody>${body || `<tr><td colspan="8"><div class="empty">No items match.</div></td></tr>`}</tbody></table></div>`;
+    setPane(html, keepFocus, renderOnHand); wireLinkNote();
   }
   function labelCells(root){ root.querySelectorAll("table.btable").forEach(t=>{ const hs = [...t.querySelectorAll("thead th")].map(h=>h.textContent.trim());
     t.querySelectorAll("tbody tr").forEach(tr=>[...tr.children].forEach((td,k)=>{ if(hs[k] && td.colSpan===1) td.dataset.l = hs[k]; })); }); }
@@ -2566,24 +2629,29 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     if(!usageFrom || !stk.counts.some(c=>c.id===usageFrom)) usageFrom = (stk.counts.find(c=>c.kind==="opening" && (c.count_date < to.count_date || (c.count_date===to.count_date && c.created_at < to.created_at))) || stk.counts[stk.counts.length-1]).id;
     const from = stk.counts.find(c=>c.id===usageFrom);
     const between = pu => afterCount(pu, from) && !afterCount(pu, to);
+    const sb2 = soldBetween(countMoment(from), countMoment(to)), soldMap = sb2.out;
     const rows = stk.items.map(i=>{
       const o = stk.countLines.find(l=>l.count_id===from.id && l.item_id===i.id), c = stk.countLines.find(l=>l.count_id===to.id && l.item_id===i.id);
       const bought = stk.pLines.filter(l=>l.item_id===i.id).reduce((a,l)=>{ const pu = stk.purchases.find(p=>p.id===l.purchase_id); return a + (pu && between(pu) ? Number(l.qty) : 0); },0);
-      if(!o && !c && !bought) return null;
-      const op = n2(o?.qty), cl = n2(c?.qty), used = n2(op + bought - cl);
-      return { i, op, bought:n2(bought), cl, used, val:n2(used*Number(i.unit_cost||0)), missing:!c };
+      const sold = n2(soldMap[i.id]||0);
+      if(!o && !c && !bought && !sold) return null;
+      const op = n2(o?.qty), cl = n2(c?.qty), used = n2(op + bought - cl), vr = n2(used - sold), cost = Number(i.unit_cost||0);
+      return { i, op, bought:n2(bought), cl, used, sold, vr, val:n2(used*cost), vval:n2(vr*cost), missing:!c };
     }).filter(Boolean);
-    const list = stkFilterList(rows, r=>r.i.name, r=>r.i.category), tot = list.reduce((a,r)=>a+r.val,0);
+    const list = stkFilterList(rows, r=>r.i.name, r=>r.i.category), tot = list.reduce((a,r)=>a+r.val,0), vtot = list.reduce((a,r)=>a+(r.missing?0:r.vval),0);
+    const missN = Object.keys(sb2.miss).length;
     const html = `<div class="row" style="margin-top:10px;align-items:end"><label>From<span style="display:block">${sel("u-from", usageFrom)}</span></label><label>To<span style="display:block">${sel("u-to", usageTo)}</span></label><button type="button" id="u-csv">Export CSV</button></div>`
-      + paneTools() + `<p class="hint">Used = opening + bought in between − closing. A negative number means more was counted than expected — check the count or a missing invoice.</p>
-      <div class="tablewrap"><table class="btable usage"><thead><tr><th>Item</th><th class="num">Opening</th><th class="num">+ Bought</th><th class="num">− Closing</th><th class="num">= Used</th><th class="num">Cost (P)</th><th class="num">Used value (P)</th></tr></thead>
-      <tbody>${list.map(r=>`<tr><td><strong>${esc(r.i.name)}</strong><div class="sub2">${esc(r.i.category)}${r.missing?" · not in closing count":""}</div></td><td class="num">${fmtQ(r.op)}</td><td class="num">${r.bought?fmtQ(r.bought):"—"}</td><td class="num">${fmtQ(r.cl)}</td><td class="num ${r.used<0?"neg":""}"><strong>${fmtQ(r.used)}</strong></td><td class="num">${Number(r.i.unit_cost)?qm(r.i.unit_cost):"—"}</td><td class="num">${qm(r.val)}</td></tr>`).join("") || `<tr><td colspan="7"><div class="empty">Nothing to show for these counts.</div></td></tr>`}</tbody>
-      <tfoot><tr><td colspan="6"><strong>Total used at cost</strong></td><td class="num"><strong>${qm(tot)}</strong></td></tr></tfoot></table></div>`;
-    setPane(html, false, renderUsage);
+      + paneTools() + `<p class="hint">Used = opening + bought in between − closing. <b>Sold</b> is what the bar tabs and walk-in sales say left the bar in that time. <b>Short</b> = used − sold: stock that went with no sale recorded (spillage, free drinks, theft or a missed sale). A minus means more was left than the sales explain — check the count or a missing invoice.</p>
+      ${missN ? `<p class="hint" style="color:var(--amber)">⚠ ${missN} drink${missN===1?" was":"s were"} sold in this time without a stock link (e.g. cocktails), so their ingredients aren't in “Sold”. <button type="button" class="ghost" data-golinks>Set up sales links</button></p>` : ""}
+      <div class="tablewrap"><table class="btable usage"><thead><tr><th>Item</th><th class="num">Opening</th><th class="num">+ Bought</th><th class="num">− Closing</th><th class="num">= Used</th><th class="num">Sold</th><th class="num">Short</th><th class="num">Short value (P)</th><th class="num">Used value (P)</th></tr></thead>
+      <tbody>${list.map(r=>`<tr><td><strong>${esc(r.i.name)}</strong><div class="sub2">${esc(r.i.category)}${r.missing?" · not in closing count":""}</div></td><td class="num">${fmtQ(r.op)}</td><td class="num">${r.bought?fmtQ(r.bought):"—"}</td><td class="num">${fmtQ(r.cl)}</td><td class="num ${r.used<0?"neg":""}"><strong>${fmtQ(r.used)}</strong></td>
+        <td class="num">${r.sold?fmtQ(Math.round(r.sold*100)/100)+shotsNote(r.i,r.sold):"—"}</td><td class="num ${r.missing?"":r.vr>0.05?"loss":r.vr<-0.05?"gain":""}">${r.missing?"—":fmtQ(Math.round(r.vr*100)/100)+shotsNote(r.i,r.vr)}</td><td class="num">${r.missing||!r.vval?"—":qm(r.vval)}</td><td class="num">${qm(r.val)}</td></tr>`).join("") || `<tr><td colspan="9"><div class="empty">Nothing to show for these counts.</div></td></tr>`}</tbody>
+      <tfoot><tr><td colspan="7"><strong>Totals at cost</strong></td><td class="num"><strong>${qm(vtot)}</strong></td><td class="num"><strong>${qm(tot)}</strong></td></tr></tfoot></table></div>`;
+    setPane(html, false, renderUsage); wireLinkNote();
     $("u-from").onchange = e=>{ usageFrom = e.target.value; renderUsage(); };
     $("u-to").onchange = e=>{ usageTo = e.target.value; renderUsage(); };
     $("u-csv").onclick = ()=>{
-      const lines = [["Item","Category","Unit","Opening","Bought","Closing","Used","Unit cost","Used value"], ...list.map(r=>[r.i.name,r.i.category,r.i.unit,r.op,r.bought,r.cl,r.used,Number(r.i.unit_cost||0),r.val])];
+      const lines = [["Item","Category","Unit","Opening","Bought","Closing","Used","Sold","Short","Unit cost","Short value","Used value"], ...list.map(r=>[r.i.name,r.i.category,r.i.unit,r.op,r.bought,r.cl,r.used,Math.round(r.sold*100)/100,r.missing?"":Math.round(r.vr*100)/100,Number(r.i.unit_cost||0),r.missing?"":r.vval,r.val])];
       const csv = lines.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(",")).join("\n");
       const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv],{type:"text/csv"})); a.download = `Stock usage ${from.count_date} to ${to.count_date}.csv`; a.click();
     };
@@ -2605,6 +2673,54 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
       if((k==="name"||k==="category"||k==="unit") && !v){ toast("That can't be empty."); return; }
       const r = await sb.from("stock_items").update({[k]:v}).eq("id", id); toast(r.error ? "Couldn't save: "+r.error.message : "Saved"); if(!r.error){ const it = stkItem(id); if(it) it[k] = v; } };
   }
+
+  // ---- sales links: which stock each sold drink uses ----
+  function soldDescs(){ const m = {}; saleEvents().forEach(e=>{ if(e.qty>0) m[e.desc] = (m[e.desc]||0) + e.qty; }); return m; }
+  function unlinkedList(){ const m = soldDescs(); return Object.keys(m).filter(d=>partsFor(d).how==="miss"); }
+  function unlinkedNote(){ const n = unlinkedList().length; return n ? `<span style="color:var(--amber)">${n} sold drink${n===1?" isn't":"s aren't"} linked to stock yet (e.g. cocktails).</span> <button type="button" class="ghost" data-golinks>Link them</button>` : ""; }
+  function wireLinkNote(){ $("stkPane").querySelectorAll("[data-golinks]").forEach(b=>b.onclick = ()=>{ stk.tab = "links"; stk.q = ""; stk.cat = ""; renderStock(); }); }
+  let lkOpen = null, lkParts = [], lkShowAll = false;
+  function renderLinks(keepFocus){
+    const sold = soldDescs();
+    const all = [...new Set([...Object.keys(sold), ...stk.links.map(l=>l.sale_desc)])];
+    const words = fold(stk.q).split(/[^a-z0-9.]+/).filter(Boolean);
+    const order = {miss:0, man:1, auto:2, none:3};
+    const rows = all.map(d=>({d, n:sold[d]||0, ...partsFor(d)})).filter(r=>(lkShowAll || r.how!=="auto" || r.d===lkOpen) && words.every(w=>fold(r.d).includes(w)))
+      .sort((a,b)=>order[a.how]-order[b.how] || b.n-a.n);
+    const st = r => r.how==="miss" ? `<span class="lk-st miss">⚠ Not linked — not taken off stock</span>` : r.how==="none" ? `<span class="lk-st none">Not a stock item (ignored)</span>`
+      : `<span class="lk-st ${r.how}">${r.how==="auto"?"Automatic":"Linked"}: ${esc(partsText(r.parts))}</span>`;
+    const opts = (sel) => stkCats().map(c=>`<optgroup label="${esc(c)}">${stk.items.filter(i=>i.active && i.category===c).map(i=>`<option value="${esc(i.id)}" ${i.id===sel?"selected":""}>${esc(i.name)}</option>`).join("")}</optgroup>`).join("");
+    const editor = d => `<div class="lk-ed" data-lked="${esc(d)}"><p class="hint" style="margin:0">Stock used for <b>one</b> “${esc(d)}”. For a 25ml tot from a 750ml bottle type <b>1/30</b>; a double is <b>2/30</b>; a can or bottle is <b>1</b>.</p>
+      ${lkParts.map((pt,k)=>`<div class="pr" data-lkp="${k}"><select data-lkf="item_id" aria-label="Stock item"><option value="">Choose stock item…</option>${opts(pt.item_id)}</select><input data-lkf="qty" value="${esc(pt.qtyText ?? fmtFrac(pt.qty))}" inputmode="decimal" placeholder="e.g. 1/30" aria-label="Quantity per drink"><button type="button" class="ghost" data-lkrm="${k}" aria-label="Remove">✕</button></div>`).join("")}
+      <div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="ghost" data-lkadd>+ Add ingredient</button><span style="flex:1"></span>
+        <button type="button" class="primary" data-lksave>Save link</button><button type="button" data-lknone>Not a stock item</button>${stk.links.some(l=>l.sale_desc===d)?`<button type="button" class="ghost" data-lkreset>Remove link</button>`:""}<button type="button" class="ghost" data-lkcancel>Cancel</button></div></div>`;
+    const html = paneTools(`<label style="display:flex;gap:6px;align-items:center;margin:0;white-space:nowrap"><input type="checkbox" id="lk-all" ${lkShowAll?"checked":""} style="width:auto"> Show automatic ones too</label>`)
+      + `<p class="hint">Each drink sold on a bar tab or walk-in sale takes stock off using these links. Shots, doubles, mixers, G&amp;Ts, beers, soft drinks and wine by the bottle or glass are linked <b>automatically</b>. Cocktails and mocktails need you to say what's in them once — or mark them “Not a stock item”.</p>
+      <div class="tablewrap"><table class="btable"><thead><tr><th>Sold as</th><th class="num">Sold</th><th>Takes off stock</th><th></th></tr></thead><tbody>
+      ${rows.map(r=>`<tr><td><strong>${esc(r.d)}</strong></td><td class="num">${r.n?fmtQ(r.n):"—"}</td><td>${st(r)}${r.d===lkOpen?editor(r.d):""}</td><td>${r.d===lkOpen?"":`<button type="button" data-lkopen="${esc(r.d)}">${r.how==="miss"?"Link":"Change"}</button>`}</td></tr>`).join("")
+        || `<tr><td colspan="4"><div class="empty">${lkShowAll||stk.q ? "Nothing matches." : "Every drink sold so far is linked to stock. ✓"}</div></td></tr>`}</tbody></table></div>`;
+    setPane(html, keepFocus, renderLinks);
+    $("lk-all").onchange = e=>{ lkShowAll = e.target.checked; renderLinks(); };
+    $("stkPane").onclick = async e=>{
+      const op = e.target.closest("[data-lkopen]");
+      if(op){ lkOpen = op.dataset.lkopen; const pf = partsFor(lkOpen); lkParts = (pf.parts && pf.parts.length ? pf.parts : [{item_id:"", qty:1}]).map(x=>({...x})); renderLinks(); return; }
+      if(e.target.closest("[data-lkcancel]")){ lkOpen = null; renderLinks(); return; }
+      if(e.target.closest("[data-lkadd]")){ lkParts.push({item_id:"", qty:1}); renderLinks(); return; }
+      const rm = e.target.closest("[data-lkrm]"); if(rm){ lkParts.splice(+rm.dataset.lkrm,1); if(!lkParts.length) lkParts.push({item_id:"", qty:1}); renderLinks(); return; }
+      const save = async parts => { const r = await sb.from("stock_links").upsert({sale_desc:lkOpen, parts}); if(r.error){ toast("Couldn't save: "+r.error.message); return; }
+        const l = stk.links.find(x=>x.sale_desc===lkOpen); if(l) l.parts = parts; else stk.links.push({sale_desc:lkOpen, parts}); toast(parts.length ? `Linked: ${lkOpen}` : `“${lkOpen}” marked as not a stock item`); lkOpen = null; renderStock(); };
+      if(e.target.closest("[data-lknone]")){ await save([]); return; }
+      if(e.target.closest("[data-lkreset]")){ const r = await sb.from("stock_links").delete().eq("sale_desc", lkOpen); if(r.error){ toast("Couldn't remove: "+r.error.message); return; } stk.links = stk.links.filter(x=>x.sale_desc!==lkOpen); toast("Link removed — back to automatic (if it can be worked out)"); lkOpen = null; renderStock(); return; }
+      if(e.target.closest("[data-lksave]")){
+        const parts = []; for(const pt of lkParts){ if(!pt.item_id) continue; const q = parseQty(pt.qtyText ?? String(pt.qty)); if(!(q>0)){ toast("Check the quantities — use a number like 1, 0.5 or 1/30."); return; } parts.push({item_id:pt.item_id, qty:q}); }
+        if(!parts.length){ toast("Choose at least one stock item, or tap “Not a stock item”."); return; }
+        await save(parts); }
+    };
+    $("stkPane").oninput = e=>{ const r = e.target.closest("[data-lkp]"); if(!r) return; const pt = lkParts[+r.dataset.lkp];
+      if(e.target.dataset.lkf==="item_id") pt.item_id = e.target.value; else pt.qtyText = e.target.value; };
+    $("stkPane").onchange = e=>{ const r = e.target.closest("[data-lkp]"); if(!r || e.target.dataset.lkf!=="item_id") return; lkParts[+r.dataset.lkp].item_id = e.target.value; };
+  }
+  function parseQty(t){ t = String(t||"").trim().replace(",", "."); const m = /^(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/.exec(t); if(m) return Number(m[1])/Number(m[2]); return Number(t); }
   $("stockView").addEventListener("focusin", e=>{ if(e.target.matches('input[type="number"]')) e.target.select(); });
 
   // ---- stock take editor ----
@@ -4319,6 +4435,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
       .on("postgres_changes",{event:"*",schema:"public",table:"stock_items"}, scheduleStockReload)
       .on("postgres_changes",{event:"*",schema:"public",table:"stock_counts"}, scheduleStockReload)
       .on("postgres_changes",{event:"*",schema:"public",table:"stock_purchases"}, scheduleStockReload)
+      .on("postgres_changes",{event:"*",schema:"public",table:"stock_links"}, scheduleStockReload)
       .on("postgres_changes",{event:"*",schema:"public",table:"calendar_feeds"}, ()=>{ if(isAdmin) loadFeeds(); })
       .subscribe();
     document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) scheduleReload(); });
