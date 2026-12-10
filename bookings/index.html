@@ -356,6 +356,64 @@ input:disabled{opacity:.7}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--plum:#d39bc6;--plum-tint:#33202f;--plum-a:#24101f;--plum-b:#4d2445;--pos:#7fc79a;--neg:#ec8b80}}
 :root[data-theme="dark"]{--plum:#d39bc6;--plum-tint:#33202f;--plum-a:#24101f;--plum-b:#4d2445;--pos:#7fc79a;--neg:#ec8b80}
 #reportsView{--c:var(--plum);--ct:var(--plum-tint)}
+.t-stock{--c:#3f6f7b;--ct:#e2eff2}
+#stockView{--c:#3f6f7b;--ct:#e2eff2}
+#stockView > header{position:relative;overflow:hidden;padding:clamp(18px,3vw,30px);border-radius:16px;color:#fff;align-items:center;
+  background:radial-gradient(120% 160% at 100% 0%,rgba(217,164,65,.28) 0%,rgba(217,164,65,0) 50%),linear-gradient(135deg,#17323a 0%,#3f6f7b 100%)}
+#stockView > header .sub{color:rgba(255,255,255,.85)}
+#stockView > header::after{content:"";position:absolute;inset:auto 0 0 0;height:4px;background:linear-gradient(90deg,var(--gold),var(--ochre) 40%,var(--slate) 75%,var(--hero-b))}
+.navlinks a[data-nav="stock"][aria-current="page"]{color:#3f6f7b;box-shadow:inset 0 -2px 0 #3f6f7b,0 1px 2px rgba(0,0,0,.08)}
+.stk-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.stk-tools input[type=search]{flex:1 1 220px;min-height:44px;font-size:16px}
+.stk-chips{display:flex;gap:6px;overflow-x:auto;padding:4px 0;scrollbar-width:thin}
+.stk-chips button{white-space:nowrap;min-height:34px;padding:4px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font-size:.9em}
+.stk-chips button[aria-pressed="true"]{background:#3f6f7b;border-color:#3f6f7b;color:#fff}
+.pill.low{background:var(--amber-tint);color:var(--amber)}
+.pill.out{background:#fde2df;color:#b23a2e}
+.pill.ok{background:var(--leaf-tint);color:var(--leaf)}
+.cnt-list{display:grid;gap:0}
+.cnt-list .gh{font-size:.78em;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:14px 0 4px}
+.cnt-row{display:grid;grid-template-columns:1fr auto 110px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.cnt-row .u{color:var(--muted);font-size:.85em}
+.cnt-row input{width:110px;min-height:42px;text-align:center;font-size:16px;font-weight:700}
+.cnt-row.done input{border-color:var(--leaf);background:var(--leaf-tint)}
+.cnt-row .exp{color:var(--muted);font-size:.8em;text-align:right;white-space:nowrap}
+.pl-row{display:grid;grid-template-columns:minmax(0,1fr) 90px 120px 110px 40px;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.pl-row.head{font-size:.78em;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;border-bottom:2px solid var(--line)}
+.pl-row input{min-height:42px;font-size:16px}
+.pl-row .amt{text-align:right;font-variant-numeric:tabular-nums}
+@media (max-width:620px){.pl-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 72px;grid-template-areas:"n n x" "q c a"}.pl-row .n{grid-area:n}.pl-row .q{grid-area:q;min-width:0}.pl-row .c{grid-area:c;min-width:0}.pl-row .amt{grid-area:a;text-align:right}.pl-row > button{grid-area:x;justify-self:end}.pl-row.head{display:none}.pl-row .q::placeholder{font-size:.8em}}
+.pick-res{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:6px;margin-top:6px;max-height:260px;overflow:auto}
+.pick-res button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:8px 10px;min-height:50px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.pick-res button .m{color:var(--muted);font-size:.82em}
+.scanbox{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.scanthumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.scanthumbs .th{position:relative;width:96px;height:120px;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--bg);display:grid;place-items:center;font-size:.8em;color:var(--muted);text-align:center;cursor:pointer}
+.scanthumbs .th img{width:100%;height:100%;object-fit:cover}
+.scanthumbs .th button{position:absolute;top:4px;right:4px;min-height:28px;min-width:28px;padding:0;border-radius:999px;background:rgba(0,0,0,.6);color:#fff;border:0}
+.imgview{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:60;display:grid;place-items:center;padding:16px}
+.imgview img{max-width:100%;max-height:90vh;border-radius:8px;background:#fff}
+.imgview .bar{position:fixed;top:12px;right:12px;display:flex;gap:8px}
+.newitem{display:grid;grid-template-columns:1fr 180px 140px auto auto;gap:8px;align-items:end;margin-top:8px;padding:10px;border:1px dashed var(--line);border-radius:10px}
+@media (max-width:620px){.newitem{grid-template-columns:1fr 1fr}.newitem label:first-child{grid-column:1/-1}}
+.usage td.neg{color:var(--neg,#b23a2e);font-weight:600}
+@media (max-width:560px){.navlinks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.navlinks a{font-size:14px;padding:8px 4px}}
+@media (max-width:700px){
+  #stockView .tablewrap{display:block;overflow:visible}
+  #stockView .btable thead{display:none}
+  #stockView .btable,#stockView .btable tbody,#stockView .btable tfoot{display:block}
+  #stockView .btable tr{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px;padding:10px 12px;margin:0 0 8px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+  #stockView .btable td{display:flex;justify-content:space-between;gap:8px;padding:2px 0;border:0;text-align:right}
+  #stockView .btable td:first-child{grid-column:1/-1;text-align:left;display:block;padding-bottom:4px}
+  #stockView .btable td[data-l]:not(:first-child)::before{content:attr(data-l);color:var(--muted);font-size:.8em;text-align:left}
+  #stockView .btable td:empty{display:none}
+  #stockView .btable td input{max-width:60%}
+  #stockView .btable tfoot tr{background:var(--bg)}
+}
+#stockView .btn{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-weight:500;text-decoration:none;margin:0}
+#stockView .btn.primary{background:#3f6f7b;border-color:#3f6f7b;color:#fff;font-weight:600}
+#stockView button.primary{background:#3f6f7b;border-color:#3f6f7b;color:#fff}
+.imgview .btn{display:inline-flex;align-items:center;min-height:40px;padding:8px 14px;border-radius:8px;background:#fff;color:#111;text-decoration:none}
 #reportsView > header{position:relative;overflow:hidden;padding:clamp(18px,3vw,30px);border-radius:16px;color:#fff;align-items:center;
   background:radial-gradient(120% 160% at 100% 0%,rgba(217,164,65,.30) 0%,rgba(217,164,65,0) 50%),linear-gradient(135deg,var(--plum-a) 0%,var(--plum-b) 100%)}
 #reportsView > header::after{content:"";position:absolute;inset:auto 0 0 0;height:4px;background:linear-gradient(90deg,var(--gold),var(--ochre) 40%,var(--slate) 75%,var(--hero-b))}
@@ -624,6 +682,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
       <a href="#bookings" data-nav="bookings">Bookings</a>
       <a href="#quotes" data-nav="quotes">Quotes</a>
       <a href="#invoices" data-nav="invoices">Invoices</a>
+      <a href="#stock" data-nav="stock">Stock</a>
       <a href="#reports" data-nav="reports" id="navReports" hidden>Reports</a>
     </div>
     <div class="topbar"><span id="who"></span><button id="signOut">Sign out</button></div>
@@ -661,6 +720,12 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
         <h2>Invoices</h2>
         <p class="sub">Invoice confirmed quotes, record payments, and send an amended invoice when the client adds items.</p>
         <div class="tilefoot"><span><span class="big" id="t-due">0</span>with a balance due</span><span class="go">Open invoices →</span></div>
+      </a>
+      <a class="tile t-stock" href="#stock">
+        <div class="t-head"><span class="t-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/></svg></span><p class="eyebrow">Bar &amp; kitchen</p></div>
+        <h2>Stock</h2>
+        <p class="sub">Opening and closing stock takes, supplier invoices scanned in, and what was used.</p>
+        <div class="tilefoot"><span><span class="big" id="t-low">0</span>items low</span><span class="go">Open stock →</span></div>
       </a>
       <a class="tile t-rep" href="#reports" id="tileReports" hidden>
         <div class="t-head"><span class="t-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16"/><path d="M6 16v-5M10 16V8M14 16v-3M18 16V5"/></svg></span><p class="eyebrow">Supervisors</p></div>
@@ -1319,6 +1384,102 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
       <div class="docwrap"><div class="qdoc" id="rdoc"></div></div>
     </div>
   </div><!-- /invoicesView -->
+
+  <!-- ===== Stock ===== -->
+  <div class="view" id="stockView" hidden>
+    <header>
+      <div><h1>Stock</h1><p class="sub">Capture opening and closing stock, record supplier invoices (scan them with the phone camera), and see what was used.</p></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;position:relative;z-index:1">
+        <button type="button" id="stkNewCount">+ Stock take</button>
+        <button type="button" class="primary" id="stkNewPurchase">+ Stock bought (invoice)</button>
+      </div>
+    </header>
+    <div id="stkMain" class="view">
+      <div class="kpis" id="stkKpis"></div>
+      <section class="panel">
+        <div class="list-head">
+          <div class="tabs" role="tablist" id="stkTabs">
+            <button type="button" role="tab" data-stk="onhand" aria-selected="true">On hand</button>
+            <button type="button" role="tab" data-stk="counts" aria-selected="false">Stock takes</button>
+            <button type="button" role="tab" data-stk="purchases" aria-selected="false">Bought</button>
+            <button type="button" role="tab" data-stk="usage" aria-selected="false">Usage</button>
+            <button type="button" role="tab" data-stk="items" aria-selected="false">Items</button>
+          </div>
+        </div>
+        <div id="stkPane"></div>
+      </section>
+    </div>
+
+    <!-- stock take editor -->
+    <div id="stkCountView" class="view" hidden>
+      <section class="panel">
+        <div class="row" style="align-items:end">
+          <label>Type<select id="sc-kind"><option value="opening">Opening stock</option><option value="closing">Closing stock</option></select></label>
+          <label>Date<input type="date" id="sc-date"></label>
+          <label style="flex:2">Notes (optional)<input id="sc-notes" autocomplete="off" placeholder="e.g. Friday night, bar fridge + store room"></label>
+        </div>
+        <div class="stk-tools" style="margin-top:12px">
+          <input type="search" id="sc-search" placeholder="Search items… e.g. castle, jameson" aria-label="Search items to count">
+          <button type="button" class="ghost" id="sc-fill">Fill blanks with expected</button>
+        </div>
+        <div class="stk-chips" id="sc-chips"></div>
+        <p class="hint" id="sc-progress" style="margin:6px 0 0"></p>
+        <div class="cnt-list" id="sc-list"></div>
+      </section>
+      <div class="stickybar">
+        <button type="button" class="primary" id="sc-save">Save stock take</button>
+        <button type="button" class="ghost" id="sc-cancel">Cancel</button>
+        <span style="flex:1"></span>
+        <button type="button" class="ghost" id="sc-delete" hidden style="color:var(--danger)">Delete</button>
+      </div>
+    </div>
+
+    <!-- purchase / supplier invoice editor -->
+    <div id="stkPurchaseView" class="view" hidden>
+      <section class="panel"><p class="eyebrow">Supplier invoice</p><h3 id="sp2-title">Stock bought</h3>
+        <div class="row" style="align-items:end">
+          <label style="flex:2">Supplier<input id="pu-supplier" list="stkSuppliers" autocomplete="off" placeholder="e.g. Liquorama, Choppies, KBL"></label>
+          <label>Invoice no.<input id="pu-invno" autocomplete="off"></label>
+          <label>Invoice date<input type="date" id="pu-date"></label>
+        </div>
+        <datalist id="stkSuppliers"></datalist>
+        <div style="margin-top:14px">
+          <p class="eyebrow" style="margin:0 0 6px">Invoice copy</p>
+          <div class="scanbox">
+            <label class="btn primary" style="cursor:pointer">📷 Scan with camera<input type="file" id="pu-cam" accept="image/*" capture="environment" hidden></label>
+            <label class="btn" style="cursor:pointer">Upload photo or PDF<input type="file" id="pu-file" accept="image/*,application/pdf" multiple hidden></label>
+            <span class="hint" style="margin:0">Take one photo per page. Photos are shrunk before upload so they send quickly.</span>
+          </div>
+          <div class="scanthumbs" id="pu-thumbs"></div>
+        </div>
+      </section>
+      <section class="panel"><p class="eyebrow">Items on the invoice</p><h3>What came in</h3>
+        <div class="stk-tools"><input type="search" id="pu-search" placeholder="Search stock items to add… e.g. castle lite, jameson" aria-label="Search stock items"></div>
+        <div class="pick-res" id="pu-res" hidden></div>
+        <button type="button" class="ghost" id="pu-newitem-open" style="margin-top:8px">+ New stock item</button>
+        <div class="newitem" id="pu-newitem" hidden>
+          <label>Name<input id="ni-name" autocomplete="off" placeholder="e.g. Savanna Dry 6-pack"></label>
+          <label>Category<input id="ni-cat" list="stkCats" autocomplete="off" placeholder="e.g. Beers"></label>
+          <label>Unit<input id="ni-unit" autocomplete="off" placeholder="bottle, case, kg"></label>
+          <button type="button" class="primary" id="ni-add">Add</button>
+          <button type="button" class="ghost" id="ni-cancel">Cancel</button>
+        </div>
+        <datalist id="stkCats"></datalist>
+        <div id="pu-lines" style="margin-top:10px"></div>
+        <div class="row" style="margin-top:12px;align-items:end">
+          <label>Invoice total on paper (P)<input type="number" id="pu-total" min="0" step="0.01" inputmode="decimal" class="money"></label>
+          <p class="hint" id="pu-check" style="margin:0;flex:2"></p>
+        </div>
+        <label style="margin-top:10px">Notes (optional)<input id="pu-notes" autocomplete="off"></label>
+      </section>
+      <div class="stickybar">
+        <button type="button" class="primary" id="pu-save">Save stock bought</button>
+        <button type="button" class="ghost" id="pu-cancel">Cancel</button>
+        <span style="flex:1"></span>
+        <button type="button" class="ghost" id="pu-delete" hidden style="color:var(--danger)">Delete</button>
+      </div>
+    </div>
+  </div><!-- /stockView -->
 
   <!-- ===== Reports (supervisors) ===== -->
   <div class="view" id="reportsView" hidden>
@@ -2294,18 +2455,354 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
   // warm the PDF tools up in the background so the first download is quick
   setTimeout(()=>{ loadPdfLibs().catch(()=>{}); }, 6000);
 
+
+  // ================= STOCK =================
+  const stk = { loaded:false, items:[], counts:[], countLines:[], purchases:[], pLines:[], tab:"onhand", cat:"", q:"" };
+  let stkReloadT; function scheduleStockReload(){ clearTimeout(stkReloadT); stkReloadT = setTimeout(()=>loadStock(true), 400); }
+  const n2 = v => Math.round(Number(v||0)*100)/100;
+  const fmtQ = v => { const x = n2(v); return Number.isInteger(x) ? String(x) : x.toFixed(2).replace(/0$/,""); };
+  async function loadStock(quiet){
+    const [a,b,c,d,e] = await Promise.all([
+      sb.from("stock_items").select("*").order("sort").order("name"),
+      sb.from("stock_counts").select("*").order("count_date",{ascending:false}).order("created_at",{ascending:false}),
+      sb.from("stock_count_lines").select("*"),
+      sb.from("stock_purchases").select("*").order("invoice_date",{ascending:false}).order("created_at",{ascending:false}),
+      sb.from("stock_purchase_lines").select("*")
+    ]);
+    if(a.error){ if(!quiet) console.warn(a.error); return; }
+    stk.items = a.data||[]; stk.counts = b.data||[]; stk.countLines = c.data||[]; stk.purchases = d.data||[]; stk.pLines = e.data||[]; stk.loaded = true;
+    const low = stkOnHand().filter(r=>r.status==="low"||r.status==="out").length;
+    if($("t-low")) $("t-low").textContent = low;
+    if(!$("stockView").hidden && $("stkCountView").hidden && $("stkPurchaseView").hidden) renderStock();
+  }
+  const stkItem = id => stk.items.find(x=>x.id===id);
+  const stkCats = () => [...new Set(stk.items.filter(i=>i.active).map(i=>i.category))];
+  const afterCount = (pu, c) => pu.invoice_date > c.count_date || (pu.invoice_date===c.count_date && pu.created_at > c.created_at);
+  function stkOnHand(){
+    // estimate: latest count that includes the item + everything bought after it (sales are not deducted until the next count)
+    return stk.items.filter(i=>i.active).map(i=>{
+      const lastC = stk.counts.find(c=>stk.countLines.some(l=>l.count_id===c.id && l.item_id===i.id));
+      const cq = lastC ? n2(stk.countLines.find(l=>l.count_id===lastC.id && l.item_id===i.id).qty) : 0;
+      const bought = stk.pLines.filter(l=>l.item_id===i.id).reduce((a,l)=>{ const pu = stk.purchases.find(p=>p.id===l.purchase_id); return a + ((pu && (!lastC || afterCount(pu,lastC))) ? Number(l.qty) : 0); }, 0);
+      const est = n2(cq + bought), cost = Number(i.unit_cost||0);
+      const status = !lastC && !bought ? "none" : est <= 0 ? "out" : (Number(i.reorder_level) > 0 && est <= Number(i.reorder_level)) ? "low" : "ok";
+      return { i, lastC, cq, bought:n2(bought), est, value:n2(est*cost), status };
+    });
+  }
+  function stkFilterList(list, getName, getCat){
+    const words = fold(stk.q).split(/[^a-z0-9.]+/).filter(Boolean);
+    return list.filter(x=>(!stk.cat || getCat(x)===stk.cat) && words.every(w=>fold(getName(x)+" "+getCat(x)).includes(w)));
+  }
+  function stkChips(id, cur, onPick){
+    const cats = stkCats();
+    $(id).innerHTML = `<button type="button" data-c="" aria-pressed="${!cur}">All</button>` + cats.map(c=>`<button type="button" data-c="${esc(c)}" aria-pressed="${cur===c}">${esc(c)}</button>`).join("");
+    $(id).onclick = e=>{ const b = e.target.closest("[data-c]"); if(b) onPick(b.dataset.c); };
+  }
+  function renderStock(){
+    if(!stk.loaded) return;
+    const oh = stkOnHand(), value = oh.reduce((a,r)=>a+r.value,0), low = oh.filter(r=>r.status==="low"||r.status==="out");
+    const lastOpen = stk.counts.find(c=>c.kind==="opening"), lastClose = stk.counts.find(c=>c.kind==="closing");
+    const monthStart = todayISO().slice(0,8)+"01", boughtMonth = stk.purchases.filter(p=>p.invoice_date>=monthStart).reduce((a,p)=>a+Number(p.total||0),0);
+    $("stkKpis").innerHTML = `
+      <div class="kpi"><span class="eyebrow">Stock value (at cost)</span><b>${pula(value)}</b><span class="meta">${oh.filter(r=>r.est>0).length} items in stock</span></div>
+      <div class="kpi"><span class="eyebrow">Low or out</span><b style="color:${low.length?"var(--amber)":"inherit"}">${low.length}</b><span class="meta">below reorder level</span></div>
+      <div class="kpi"><span class="eyebrow">Bought this month</span><b>${pula(boughtMonth)}</b><span class="meta">${stk.purchases.filter(p=>p.invoice_date>=monthStart).length} supplier invoices</span></div>
+      <div class="kpi"><span class="eyebrow">Last stock takes</span><b style="font-size:1rem">${lastOpen?`Opening ${short(lastOpen.count_date)}`:"No opening yet"}</b><span class="meta">${lastClose?`Closing ${short(lastClose.count_date)}`:"No closing yet"}</span></div>`;
+    $("stkTabs").querySelectorAll("[data-stk]").forEach(b=>b.setAttribute("aria-selected", String(b.dataset.stk===stk.tab)));
+    ({onhand:renderOnHand, counts:renderCounts, purchases:renderPurchases, usage:renderUsage, items:renderItems})[stk.tab]();
+  }
+  $("stkTabs").addEventListener("click", e=>{ const b = e.target.closest("[data-stk]"); if(!b) return; stk.tab = b.dataset.stk; renderStock(); });
+
+  function paneTools(extra){ return `<div class="stk-tools" style="margin-top:10px"><input type="search" id="stkQ" placeholder="Search items…" value="${esc(stk.q)}" aria-label="Search">${extra||""}</div><div class="stk-chips" id="stkChips"></div>`; }
+  function wirePaneTools(rerender){
+    const q = $("stkQ"); if(q){ q.oninput = ()=>{ stk.q = q.value; rerender(true); }; }
+    stkChips("stkChips", stk.cat, c=>{ stk.cat = c; rerender(); });
+  }
+  function renderOnHand(keepFocus){
+    const rows = stkFilterList(stkOnHand(), r=>r.i.name, r=>r.i.category);
+    const pill = r => r.status==="out" ? `<span class="pill out">Out</span>` : r.status==="low" ? `<span class="pill low">Low</span>` : r.status==="ok" ? `<span class="pill ok">OK</span>` : `<span class="pill inquired">Not counted</span>`;
+    const body = rows.map(r=>`<tr><td><strong>${esc(r.i.name)}</strong><div class="sub2">${esc(r.i.category)} · ${esc(r.i.unit)}</div></td>
+      <td class="num">${r.lastC?`${fmtQ(r.cq)}<div class="sub2">${short(r.lastC.count_date)}</div>`:"—"}</td><td class="num">${r.bought?`+${fmtQ(r.bought)}`:"—"}</td>
+      <td class="num"><strong>${fmtQ(r.est)}</strong></td><td class="num">${Number(r.i.unit_cost)?qm(r.i.unit_cost):"—"}</td><td class="num">${r.value?qm(r.value):"—"}</td><td>${pill(r)}</td></tr>`).join("");
+    const html = paneTools() + `<p class="hint">On hand = last count + stock bought since. Sales aren't taken off until the next stock take.</p>
+      <div class="tablewrap"><table class="btable"><thead><tr><th>Item</th><th class="num">Last count</th><th class="num">Bought since</th><th class="num">On hand</th><th class="num">Cost (P)</th><th class="num">Value (P)</th><th></th></tr></thead>
+      <tbody>${body || `<tr><td colspan="7"><div class="empty">No items match.</div></td></tr>`}</tbody></table></div>`;
+    setPane(html, keepFocus, renderOnHand);
+  }
+  function labelCells(root){ root.querySelectorAll("table.btable").forEach(t=>{ const hs = [...t.querySelectorAll("thead th")].map(h=>h.textContent.trim());
+    t.querySelectorAll("tbody tr").forEach(tr=>[...tr.children].forEach((td,k)=>{ if(hs[k] && td.colSpan===1) td.dataset.l = hs[k]; })); }); }
+  function setPane(html, keepFocus, rerender){
+    const pos = keepFocus && $("stkQ") ? $("stkQ").selectionStart : null;
+    $("stkPane").innerHTML = html; labelCells($("stkPane")); wirePaneTools(rerender);
+    if(keepFocus && $("stkQ")){ $("stkQ").focus(); try{ $("stkQ").setSelectionRange(pos,pos); }catch(e){} }
+  }
+  function countValue(c){ return stk.countLines.filter(l=>l.count_id===c.id).reduce((a,l)=>a+Number(l.qty)*Number((stkItem(l.item_id)||{}).unit_cost||0),0); }
+  function renderCounts(){
+    const rows = stk.counts.map(c=>{ const n = stk.countLines.filter(l=>l.count_id===c.id).length;
+      return `<tr class="click" data-opencount="${esc(c.id)}"><td style="white-space:nowrap"><strong>${nice(c.count_date,{weekday:"short",day:"numeric",month:"short",year:"numeric"})}</strong></td>
+      <td><span class="pill ${c.kind==="opening"?"confirmed":"quoted"}">${c.kind==="opening"?"Opening":"Closing"}</span></td><td>${n} items</td><td class="num">${qm(countValue(c))}</td><td>${esc(c.counted_by||"")}${c.notes?`<div class="sub2">${esc(c.notes)}</div>`:""}</td><td><button type="button" data-opencount="${esc(c.id)}">Open</button></td></tr>`; }).join("");
+    $("stkPane").innerHTML = `<p class="hint" style="margin-top:10px">Do an <b>opening</b> count at the start of a period (day, week or month) and a <b>closing</b> count at the end. The Usage tab compares them.</p>
+      <div class="tablewrap"><table class="btable"><thead><tr><th>Date</th><th>Type</th><th>Counted</th><th class="num">Value (P)</th><th>By</th><th></th></tr></thead>
+      <tbody>${rows || `<tr><td colspan="6"><div class="empty">No stock takes yet. Tap “+ Stock take” to count your opening stock.</div></td></tr>`}</tbody></table></div>`;
+    labelCells($("stkPane"));
+    $("stkPane").onclick = e=>{ const b = e.target.closest("[data-opencount]"); if(b) openCount(stk.counts.find(c=>c.id===b.dataset.opencount)); };
+  }
+  function renderPurchases(){
+    const rows = stk.purchases.map(p=>{ const n = stk.pLines.filter(l=>l.purchase_id===p.id).length, files = (p.invoice_files||[]).length;
+      return `<tr class="click" data-openpu="${esc(p.id)}"><td style="white-space:nowrap"><strong>${nice(p.invoice_date,{day:"numeric",month:"short",year:"numeric"})}</strong></td>
+      <td>${esc(p.supplier)}${p.invoice_no?`<div class="sub2">Inv ${esc(p.invoice_no)}</div>`:""}</td><td>${n} item${n===1?"":"s"}</td><td class="num">${qm(p.total)}</td>
+      <td>${files?`📎 ${files}`:`<span class="sub2">no scan</span>`}</td><td>${esc(p.captured_by||"")}</td><td><button type="button" data-openpu="${esc(p.id)}">Open</button></td></tr>`; }).join("");
+    $("stkPane").innerHTML = `<div class="tablewrap" style="margin-top:10px"><table class="btable"><thead><tr><th>Date</th><th>Supplier</th><th>Items</th><th class="num">Total (P)</th><th>Invoice</th><th>By</th><th></th></tr></thead>
+      <tbody>${rows || `<tr><td colspan="7"><div class="empty">No stock bought yet. Tap “+ Stock bought (invoice)” and scan the supplier's invoice.</div></td></tr>`}</tbody></table></div>`;
+    labelCells($("stkPane"));
+    $("stkPane").onclick = e=>{ const b = e.target.closest("[data-openpu]"); if(b) openPurchase(stk.purchases.find(p=>p.id===b.dataset.openpu)); };
+  }
+  let usageFrom = null, usageTo = null;
+  function renderUsage(){
+    const opens = stk.counts, sel = (id, cur, kindPref) => `<select id="${id}">${opens.map(c=>`<option value="${esc(c.id)}" ${c.id===cur?"selected":""}>${c.kind==="opening"?"Opening":"Closing"} · ${nice(c.count_date,{day:"numeric",month:"short",year:"numeric"})}</option>`).join("")}</select>`;
+    if(stk.counts.length < 2){ $("stkPane").innerHTML = `<div class="empty" style="margin-top:12px">Usage needs two stock takes — an opening count and a later closing count.</div>`; return; }
+    if(!usageTo || !stk.counts.some(c=>c.id===usageTo)) usageTo = (stk.counts.find(c=>c.kind==="closing")||stk.counts[0]).id;
+    const to = stk.counts.find(c=>c.id===usageTo);
+    if(!usageFrom || !stk.counts.some(c=>c.id===usageFrom)) usageFrom = (stk.counts.find(c=>c.kind==="opening" && (c.count_date < to.count_date || (c.count_date===to.count_date && c.created_at < to.created_at))) || stk.counts[stk.counts.length-1]).id;
+    const from = stk.counts.find(c=>c.id===usageFrom);
+    const between = pu => afterCount(pu, from) && !afterCount(pu, to);
+    const rows = stk.items.map(i=>{
+      const o = stk.countLines.find(l=>l.count_id===from.id && l.item_id===i.id), c = stk.countLines.find(l=>l.count_id===to.id && l.item_id===i.id);
+      const bought = stk.pLines.filter(l=>l.item_id===i.id).reduce((a,l)=>{ const pu = stk.purchases.find(p=>p.id===l.purchase_id); return a + (pu && between(pu) ? Number(l.qty) : 0); },0);
+      if(!o && !c && !bought) return null;
+      const op = n2(o?.qty), cl = n2(c?.qty), used = n2(op + bought - cl);
+      return { i, op, bought:n2(bought), cl, used, val:n2(used*Number(i.unit_cost||0)), missing:!c };
+    }).filter(Boolean);
+    const list = stkFilterList(rows, r=>r.i.name, r=>r.i.category), tot = list.reduce((a,r)=>a+r.val,0);
+    const html = `<div class="row" style="margin-top:10px;align-items:end"><label>From<span style="display:block">${sel("u-from", usageFrom)}</span></label><label>To<span style="display:block">${sel("u-to", usageTo)}</span></label><button type="button" id="u-csv">Export CSV</button></div>`
+      + paneTools() + `<p class="hint">Used = opening + bought in between − closing. A negative number means more was counted than expected — check the count or a missing invoice.</p>
+      <div class="tablewrap"><table class="btable usage"><thead><tr><th>Item</th><th class="num">Opening</th><th class="num">+ Bought</th><th class="num">− Closing</th><th class="num">= Used</th><th class="num">Cost (P)</th><th class="num">Used value (P)</th></tr></thead>
+      <tbody>${list.map(r=>`<tr><td><strong>${esc(r.i.name)}</strong><div class="sub2">${esc(r.i.category)}${r.missing?" · not in closing count":""}</div></td><td class="num">${fmtQ(r.op)}</td><td class="num">${r.bought?fmtQ(r.bought):"—"}</td><td class="num">${fmtQ(r.cl)}</td><td class="num ${r.used<0?"neg":""}"><strong>${fmtQ(r.used)}</strong></td><td class="num">${Number(r.i.unit_cost)?qm(r.i.unit_cost):"—"}</td><td class="num">${qm(r.val)}</td></tr>`).join("") || `<tr><td colspan="7"><div class="empty">Nothing to show for these counts.</div></td></tr>`}</tbody>
+      <tfoot><tr><td colspan="6"><strong>Total used at cost</strong></td><td class="num"><strong>${qm(tot)}</strong></td></tr></tfoot></table></div>`;
+    setPane(html, false, renderUsage);
+    $("u-from").onchange = e=>{ usageFrom = e.target.value; renderUsage(); };
+    $("u-to").onchange = e=>{ usageTo = e.target.value; renderUsage(); };
+    $("u-csv").onclick = ()=>{
+      const lines = [["Item","Category","Unit","Opening","Bought","Closing","Used","Unit cost","Used value"], ...list.map(r=>[r.i.name,r.i.category,r.i.unit,r.op,r.bought,r.cl,r.used,Number(r.i.unit_cost||0),r.val])];
+      const csv = lines.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(",")).join("\n");
+      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv],{type:"text/csv"})); a.download = `Stock usage ${from.count_date} to ${to.count_date}.csv`; a.click();
+    };
+  }
+  function renderItems(keepFocus){
+    const rows = stkFilterList(stk.items, i=>i.name, i=>i.category);
+    const html = paneTools(`<button type="button" class="primary" id="it-add">+ New item</button>`) + `<p class="hint">Unit cost updates automatically from the last invoice. Set a reorder level to get “Low” warnings.</p>
+      <div class="tablewrap"><table class="btable"><thead><tr><th>Item</th><th>Category</th><th>Unit</th><th class="num">Cost (P)</th><th class="num">Reorder at</th><th>Active</th></tr></thead><tbody>
+      ${rows.map(i=>`<tr data-itid="${esc(i.id)}"><td><input value="${esc(i.name)}" data-itf="name" aria-label="Name" style="min-width:200px"></td><td><input value="${esc(i.category)}" data-itf="category" list="stkCats" aria-label="Category" style="width:150px"></td>
+        <td><input value="${esc(i.unit)}" data-itf="unit" aria-label="Unit" style="width:100px"></td><td class="num"><input type="number" step="0.01" min="0" inputmode="decimal" value="${Number(i.unit_cost)||""}" data-itf="unit_cost" aria-label="Unit cost" style="width:100px;text-align:right"></td>
+        <td class="num"><input type="number" step="1" min="0" inputmode="decimal" value="${Number(i.reorder_level)||""}" data-itf="reorder_level" aria-label="Reorder level" style="width:80px;text-align:right"></td>
+        <td><input type="checkbox" data-itf="active" ${i.active?"checked":""} aria-label="Active" style="width:auto"></td></tr>`).join("") || `<tr><td colspan="6"><div class="empty">No items match.</div></td></tr>`}</tbody></table></div>`;
+    setPane(html, keepFocus, renderItems);
+    $("stkCats").innerHTML = stkCats().map(c=>`<option value="${esc(c)}">`).join("");
+    $("it-add").onclick = async ()=>{ const name = prompt("New stock item name (e.g. Savanna Dry 330ml):"); if(!name||!name.trim()) return;
+      const r = await sb.from("stock_items").insert({name:name.trim(), category:stk.cat||"Other", unit:"each"}); if(r.error){ toast("Couldn't add: "+r.error.message); return; } toast("Item added"); loadStock(); };
+    $("stkPane").onchange = async e=>{ const f = e.target.closest("[data-itf]"); if(!f) return; const id = f.closest("[data-itid]").dataset.itid, k = f.dataset.itf;
+      const v = k==="active" ? f.checked : (k==="unit_cost"||k==="reorder_level") ? n2(f.value) : f.value.trim();
+      if((k==="name"||k==="category"||k==="unit") && !v){ toast("That can't be empty."); return; }
+      const r = await sb.from("stock_items").update({[k]:v}).eq("id", id); toast(r.error ? "Couldn't save: "+r.error.message : "Saved"); if(!r.error){ const it = stkItem(id); if(it) it[k] = v; } };
+  }
+  $("stockView").addEventListener("focusin", e=>{ if(e.target.matches('input[type="number"]')) e.target.select(); });
+
+  // ---- stock take editor ----
+  let scCount = null, scQty = {}, scCat = "", scQ = "";
+  function stkShow(which){ $("stkMain").hidden = which!=="main"; $("stkCountView").hidden = which!=="count"; $("stkPurchaseView").hidden = which!=="purchase";
+    document.querySelector("#stockView > header").hidden = which!=="main"; window.scrollTo(0,0); }
+  function openCount(c){
+    scCount = c || null; scQty = {}; scCat = ""; scQ = "";
+    if(c) stk.countLines.filter(l=>l.count_id===c.id).forEach(l=>scQty[l.item_id] = String(fmtQ(l.qty)));
+    const hasOpenToday = !c && stk.counts.some(x=>x.kind==="opening" && x.count_date===todayISO());
+    $("sc-kind").value = c ? c.kind : (hasOpenToday ? "closing" : (stk.counts[0]?.kind==="opening" ? "closing" : "opening"));
+    $("sc-date").value = c ? c.count_date : todayISO(); $("sc-notes").value = c?.notes || ""; $("sc-search").value = "";
+    $("sc-delete").hidden = !(c && isAdmin);
+    stkShow("count"); renderCountList();
+  }
+  function renderCountList(){
+    const exp = Object.fromEntries(stkOnHand().map(r=>[r.i.id, r]));
+    const words = fold(scQ).split(/[^a-z0-9.]+/).filter(Boolean);
+    const list = stk.items.filter(i=>i.active && (!scCat || i.category===scCat) && words.every(w=>fold(i.name+" "+i.category).includes(w)));
+    let last = null, html = "";
+    list.forEach(i=>{ if(i.category!==last){ html += `<div class="gh">${esc(i.category)}</div>`; last = i.category; }
+      const v = scQty[i.id] ?? "", e = exp[i.id];
+      html += `<div class="cnt-row ${v!==""?"done":""}" data-sci="${esc(i.id)}"><div><strong>${esc(i.name)}</strong> <span class="u">${esc(i.unit)}</span></div>
+        <div class="exp">${e && e.status!=="none" ? `expected ${fmtQ(e.est)}` : ""}</div>
+        <input type="number" min="0" step="any" inputmode="decimal" value="${esc(v)}" placeholder="—" aria-label="Count for ${esc(i.name)}"></div>`; });
+    $("sc-list").innerHTML = html || `<div class="empty">No items match.</div>`;
+    stkChips("sc-chips", scCat, c=>{ scCat = c; renderCountList(); });
+    const done = stk.items.filter(i=>i.active && scQty[i.id]!==undefined && scQty[i.id]!=="").length, all = stk.items.filter(i=>i.active).length;
+    $("sc-progress").textContent = `${done} of ${all} items counted. Leave an item blank if you didn't count it; type 0 if there are none.`;
+  }
+  $("sc-list").addEventListener("input", e=>{ const r = e.target.closest("[data-sci]"); if(!r) return; scQty[r.dataset.sci] = e.target.value; r.classList.toggle("done", e.target.value!=="");
+    const done = stk.items.filter(i=>i.active && scQty[i.id]!==undefined && scQty[i.id]!=="").length; $("sc-progress").textContent = `${done} of ${stk.items.filter(i=>i.active).length} items counted. Leave an item blank if you didn't count it; type 0 if there are none.`; });
+  $("sc-list").addEventListener("keydown", e=>{ if(e.key!=="Enter") return; e.preventDefault(); const ins = [...$("sc-list").querySelectorAll("input")]; const k = ins.indexOf(e.target); if(ins[k+1]) ins[k+1].focus(); });
+  $("sc-search").addEventListener("input", e=>{ scQ = e.target.value; renderCountList(); });
+  $("sc-fill").onclick = ()=>{ const oh = stkOnHand(); let n = 0; oh.forEach(r=>{ if((scQty[r.i.id]===undefined||scQty[r.i.id]==="") && r.status!=="none"){ scQty[r.i.id] = String(fmtQ(r.est)); n++; } }); renderCountList(); toast(n ? `Filled ${n} blank items with the expected amount — check them against the shelf.` : "Nothing to fill."); };
+  $("sc-cancel").onclick = ()=>{ stkShow("main"); renderStock(); };
+  $("sc-save").onclick = async ()=>{
+    const lines = Object.entries(scQty).filter(([,v])=>v!=="" && v!==undefined && !isNaN(Number(v))).map(([item_id,v])=>({item_id, qty:n2(v)}));
+    if(!lines.length){ toast("Count at least one item."); return; }
+    $("sc-save").disabled = true;
+    try{
+      const row = {kind:$("sc-kind").value, count_date:$("sc-date").value||todayISO(), notes:$("sc-notes").value.trim()||null};
+      let id = scCount?.id;
+      if(id){ const u = await sb.from("stock_counts").update(row).eq("id", id); if(u.error) throw u.error; const d = await sb.from("stock_count_lines").delete().eq("count_id", id); if(d.error) throw d.error; }
+      else { const ins = await sb.from("stock_counts").insert(row).select().single(); if(ins.error) throw ins.error; id = ins.data.id; }
+      const li = await sb.from("stock_count_lines").insert(lines.map(l=>({...l, count_id:id}))); if(li.error) throw li.error;
+      toast(`${row.kind==="opening"?"Opening":"Closing"} stock saved · ${lines.length} items`);
+      await loadStock(true); stk.tab = "counts"; stkShow("main"); renderStock();
+    }catch(err){ toast("Couldn't save: "+(err.message||err)); }
+    finally{ $("sc-save").disabled = false; }
+  };
+  $("sc-delete").onclick = async ()=>{ if(!scCount || !confirm("Delete this stock take? This can't be undone.")) return;
+    const r = await sb.from("stock_counts").delete().eq("id", scCount.id); if(r.error){ toast("Couldn't delete: "+r.error.message); return; } toast("Stock take deleted"); await loadStock(true); stkShow("main"); renderStock(); };
+  $("stkNewCount").onclick = ()=>openCount(null);
+
+  // ---- stock bought / supplier invoice ----
+  let puRec = null, puLines = [], puFiles = [], puNewFiles = [];
+  function openPurchase(p){
+    puRec = p || null; puNewFiles = [];
+    puLines = p ? stk.pLines.filter(l=>l.purchase_id===p.id).map(l=>({item_id:l.item_id, qty:Number(l.qty), unit_cost:Number(l.unit_cost)})) : [];
+    puFiles = p ? [...(p.invoice_files||[])] : [];
+    $("sp2-title").textContent = p ? `${p.supplier}${p.invoice_no?` · ${p.invoice_no}`:""}` : "Stock bought";
+    $("pu-supplier").value = p?.supplier || ""; $("pu-invno").value = p?.invoice_no || ""; $("pu-date").value = p?.invoice_date || todayISO();
+    $("pu-total").value = p && Number(p.total) ? Number(p.total) : ""; $("pu-notes").value = p?.notes || ""; $("pu-search").value = ""; $("pu-res").hidden = true;
+    $("pu-delete").hidden = !(p && isAdmin); $("pu-newitem").hidden = true; $("pu-newitem-open").hidden = false;
+    $("stkSuppliers").innerHTML = [...new Set(stk.purchases.map(x=>x.supplier))].map(x=>`<option value="${esc(x)}">`).join("");
+    $("stkCats").innerHTML = stkCats().map(c=>`<option value="${esc(c)}">`).join("");
+    stkShow("purchase"); renderPuLines(); renderThumbs();
+  }
+  function puSum(){ return n2(puLines.reduce((a,l)=>a+n2(l.qty*l.unit_cost),0)); }
+  function renderPuLines(){
+    $("pu-lines").innerHTML = `<div class="pl-row head"><span>Item</span><span>Qty</span><span>Unit cost (P)</span><span style="text-align:right">Amount</span><span></span></div>` +
+      (puLines.length ? puLines.map((l,k)=>{ const it = stkItem(l.item_id)||{name:"(removed item)",unit:""}; return `<div class="pl-row" data-pl="${k}"><span class="n"><strong>${esc(it.name)}</strong> <span class="sub2">${esc(it.unit)}</span></span>
+        <input class="q" type="number" min="0" step="any" inputmode="decimal" value="${l.qty||""}" data-plf="qty" aria-label="Quantity" placeholder="qty">
+        <input class="c money" type="number" min="0" step="0.01" inputmode="decimal" value="${l.unit_cost||""}" data-plf="unit_cost" aria-label="Unit cost" placeholder="cost each">
+        <span class="amt">${qm(l.qty*l.unit_cost)}</span><button type="button" class="ghost" data-plrm="${k}" aria-label="Remove">✕</button></div>`; }).join("")
+      : `<div class="empty">Search above and tap each item on the invoice.</div>`);
+    puCheck();
+  }
+  function puCheck(){
+    const sum = puSum(), paper = n2($("pu-total").value);
+    $("pu-check").innerHTML = `Items add up to <b>P ${qm(sum)}</b>` + (paper ? (Math.abs(paper-sum) < 0.01 ? ` — matches the invoice ✓` : ` — <span style="color:var(--amber)">differs from the invoice by P ${qm(paper-sum)}</span> (check quantities, costs or VAT/discounts)`) : "");
+  }
+  $("pu-total").addEventListener("input", puCheck);
+  $("pu-lines").addEventListener("input", e=>{ const r = e.target.closest("[data-pl]"); if(!r) return; const l = puLines[+r.dataset.pl]; l[e.target.dataset.plf] = Number(e.target.value||0); r.querySelector(".amt").textContent = qm(l.qty*l.unit_cost); puCheck(); });
+  $("pu-lines").addEventListener("click", e=>{ const b = e.target.closest("[data-plrm]"); if(!b) return; puLines.splice(+b.dataset.plrm,1); renderPuLines(); });
+  $("pu-search").addEventListener("input", ()=>{
+    const q = $("pu-search").value.trim(); const words = fold(q).split(/[^a-z0-9.]+/).filter(Boolean);
+    if(!words.length){ $("pu-res").hidden = true; return; }
+    const list = stk.items.filter(i=>i.active && words.every(w=>fold(i.name+" "+i.category).includes(w))).slice(0,30);
+    $("pu-res").hidden = false;
+    $("pu-res").innerHTML = list.map(i=>`<button type="button" data-puadd="${esc(i.id)}"><span>${hilite(i.name,q)}</span><span class="m">${esc(i.category)} · ${esc(i.unit)}${Number(i.unit_cost)?` · last P ${qm(i.unit_cost)}`:""}</span></button>`).join("")
+      || `<div class="empty">No stock item matches “${esc(q)}”. Use “+ New stock item”.</div>`;
+  });
+  $("pu-search").addEventListener("keydown", e=>{ if(e.key==="Enter"){ e.preventDefault(); const f = $("pu-res").querySelector("[data-puadd]"); if(f) f.click(); } });
+  $("pu-res").addEventListener("click", e=>{ const b = e.target.closest("[data-puadd]"); if(!b) return; const it = stkItem(b.dataset.puadd); if(!it) return;
+    const ex = puLines.find(l=>l.item_id===it.id); if(ex) ex.qty += 1; else puLines.push({item_id:it.id, qty:1, unit_cost:Number(it.unit_cost)||0});
+    $("pu-search").value = ""; $("pu-res").hidden = true; renderPuLines();
+    const row = $("pu-lines").querySelector(`[data-pl="${puLines.findIndex(l=>l.item_id===it.id)}"] .q`); if(row) row.focus(); });
+  $("pu-newitem-open").onclick = ()=>{ $("pu-newitem").hidden = false; $("pu-newitem-open").hidden = true; $("ni-name").value = $("pu-search").value.trim(); $("ni-cat").value = ""; $("ni-unit").value = "each"; $("ni-name").focus(); };
+  $("ni-cancel").onclick = ()=>{ $("pu-newitem").hidden = true; $("pu-newitem-open").hidden = false; };
+  $("ni-add").onclick = async ()=>{
+    const name = $("ni-name").value.trim(), category = $("ni-cat").value.trim()||"Other", unit = $("ni-unit").value.trim()||"each";
+    if(!name){ toast("Give the item a name."); $("ni-name").focus(); return; }
+    const ex = stk.items.find(i=>fold(i.name)===fold(name));
+    let it = ex;
+    if(!ex){ const r = await sb.from("stock_items").insert({name, category, unit}).select().single(); if(r.error){ toast("Couldn't add: "+r.error.message); return; } it = r.data; stk.items.push(it); }
+    puLines.push({item_id:it.id, qty:1, unit_cost:Number(it.unit_cost)||0}); $("ni-cancel").onclick(); $("pu-search").value = ""; $("pu-res").hidden = true; renderPuLines();
+    toast(ex ? `${it.name} was already an item — added to the invoice` : `New item “${it.name}” added`);
+  };
+  // invoice scans
+  async function shrinkImage(file){
+    if(!/^image\/(jpeg|png|webp|heic|heif)$/i.test(file.type) && !/\.(jpe?g|png|heic|heif|webp)$/i.test(file.name)) return file;
+    try{
+      const url = URL.createObjectURL(file); const img = new Image(); img.src = url; await img.decode();
+      const max = 2000, k = Math.min(1, max/Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement("canvas"); c.width = Math.round(img.naturalWidth*k); c.height = Math.round(img.naturalHeight*k);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      const blob = await new Promise(res=>c.toBlob(res, "image/jpeg", 0.82));
+      return blob ? new File([blob], (file.name||"invoice").replace(/\.[^.]+$/,"")+".jpg", {type:"image/jpeg"}) : file;
+    }catch(e){ return file; }
+  }
+  async function addScans(files){
+    for(const f of files){ const small = await shrinkImage(f); puNewFiles.push({file:small, url:URL.createObjectURL(small)}); }
+    renderThumbs(); toast(`${files.length} page${files.length===1?"":"s"} added — they upload when you save`);
+  }
+  $("pu-cam").addEventListener("change", e=>{ if(e.target.files.length) addScans([...e.target.files]); e.target.value = ""; });
+  $("pu-file").addEventListener("change", e=>{ if(e.target.files.length) addScans([...e.target.files]); e.target.value = ""; });
+  const signedCache = {};
+  async function signedUrl(path){ if(signedCache[path] && signedCache[path].t > Date.now()) return signedCache[path].u;
+    const r = await sb.storage.from("stock-invoices").createSignedUrl(path, 3600); if(r.error) return null; signedCache[path] = {u:r.data.signedUrl, t:Date.now()+50*60*1000}; return r.data.signedUrl; }
+  async function renderThumbs(){
+    const box = $("pu-thumbs");
+    const saved = puFiles.map((f,k)=>`<div class="th" data-thsaved="${k}">${/pdf$/i.test(f.type||f.path)?"📄 PDF":`<img alt="Invoice page ${k+1}" data-thimg="${esc(f.path)}">`}${isAdmin?`<button type="button" data-thrm="s${k}" aria-label="Remove page">✕</button>`:""}</div>`).join("");
+    const fresh = puNewFiles.map((f,k)=>`<div class="th" data-thnew="${k}">${/pdf/i.test(f.file.type)?"📄 PDF<br>(not saved yet)":`<img alt="New page ${k+1}" src="${f.url}">`}<button type="button" data-thrm="n${k}" aria-label="Remove page">✕</button></div>`).join("");
+    box.innerHTML = saved + fresh || `<p class="hint" style="margin:0">No invoice copy yet.</p>`;
+    for(const im of box.querySelectorAll("[data-thimg]")){ const u = await signedUrl(im.dataset.thimg); if(u) im.src = u; }
+  }
+  $("pu-thumbs").addEventListener("click", async e=>{
+    const rm = e.target.closest("[data-thrm]");
+    if(rm){ e.stopPropagation(); const k = rm.dataset.thrm; if(k[0]==="n"){ puNewFiles.splice(+k.slice(1),1); } else if(confirm("Remove this page from the invoice?")){ puFiles.splice(+k.slice(1),1); } renderThumbs(); return; }
+    const t = e.target.closest(".th"); if(!t) return;
+    let url = null;
+    if(t.dataset.thnew!==undefined) url = puNewFiles[+t.dataset.thnew].url; else { const f = puFiles[+t.dataset.thsaved]; url = await signedUrl(f.path); }
+    if(!url) return;
+    if(t.textContent.includes("PDF")){ window.open(url, "_blank"); return; }
+    const v = document.createElement("div"); v.className = "imgview"; v.innerHTML = `<div class="bar"><a class="btn" href="${url}" target="_blank" rel="noopener">Open full size</a><button type="button" class="primary">Close</button></div><img alt="Invoice page" src="${url}">`;
+    v.onclick = ev=>{ if(ev.target.tagName!=="A") v.remove(); }; document.body.appendChild(v);
+  });
+  $("pu-cancel").onclick = ()=>{ puNewFiles.forEach(f=>URL.revokeObjectURL(f.url)); stkShow("main"); renderStock(); };
+  $("pu-save").onclick = async ()=>{
+    const supplier = $("pu-supplier").value.trim();
+    if(!supplier){ toast("Who is the supplier?"); $("pu-supplier").focus(); return; }
+    const lines = puLines.filter(l=>l.qty>0);
+    if(!lines.length && !puNewFiles.length && !puFiles.length){ toast("Add the items on the invoice, or at least scan it."); return; }
+    $("pu-save").disabled = true; const btnTxt = $("pu-save").textContent;
+    try{
+      const files = [...puFiles];
+      for(let k=0;k<puNewFiles.length;k++){
+        $("pu-save").textContent = `Uploading page ${k+1} of ${puNewFiles.length}…`;
+        const f = puNewFiles[k].file, ext = (/pdf/i.test(f.type) ? "pdf" : "jpg");
+        const path = `${($("pu-date").value||todayISO()).slice(0,7)}/${Date.now()}-${Math.random().toString(36).slice(2,8)}.${ext}`;
+        let up; for(let t=0;t<3;t++){ up = await sb.storage.from("stock-invoices").upload(path, f, {contentType:f.type||"application/octet-stream", upsert:false}); if(!up.error) break; await new Promise(r=>setTimeout(r, 800*(t+1))); }
+        if(up.error) throw new Error("Upload failed: "+up.error.message);
+        files.push({path, type:f.type, name:f.name});
+      }
+      $("pu-save").textContent = "Saving…";
+      const total = n2($("pu-total").value) || puSum();
+      const row = {supplier, invoice_no:$("pu-invno").value.trim()||null, invoice_date:$("pu-date").value||todayISO(), total, invoice_files:files, notes:$("pu-notes").value.trim()||null};
+      let id = puRec?.id;
+      if(id){ const u = await sb.from("stock_purchases").update(row).eq("id", id); if(u.error) throw u.error; const d = await sb.from("stock_purchase_lines").delete().eq("purchase_id", id); if(d.error) throw d.error; }
+      else { const ins = await sb.from("stock_purchases").insert(row).select().single(); if(ins.error) throw ins.error; id = ins.data.id; }
+      if(lines.length){ const li = await sb.from("stock_purchase_lines").insert(lines.map(l=>({purchase_id:id, item_id:l.item_id, qty:n2(l.qty), unit_cost:n2(l.unit_cost)}))); if(li.error) throw li.error; }
+      puNewFiles.forEach(f=>URL.revokeObjectURL(f.url)); puNewFiles = [];
+      toast(`Saved · ${supplier}${row.invoice_no?` ${row.invoice_no}`:""} · P ${qm(total)}${files.length?` · ${files.length} page${files.length===1?"":"s"} scanned`:""}`);
+      await loadStock(true); stk.tab = "purchases"; stkShow("main"); renderStock();
+    }catch(err){ toast("Couldn't save: "+(err.message||err)+" — nothing is lost, try Save again."); }
+    finally{ $("pu-save").disabled = false; $("pu-save").textContent = btnTxt; }
+  };
+  $("pu-delete").onclick = async ()=>{ if(!puRec || !confirm(`Delete this supplier invoice (${puRec.supplier}) and its scans? This can't be undone.`)) return;
+    const paths = (puRec.invoice_files||[]).map(f=>f.path); if(paths.length) await sb.storage.from("stock-invoices").remove(paths);
+    const r = await sb.from("stock_purchases").delete().eq("id", puRec.id); if(r.error){ toast("Couldn't delete: "+r.error.message); return; }
+    toast("Supplier invoice deleted"); await loadStock(true); stkShow("main"); renderStock(); };
+  $("stkNewPurchase").onclick = ()=>openPurchase(null);
+
   // ================= ROUTING =================
   function route(){
     const v = (location.hash||"#home").slice(1);
-    let view = ["home","bookings","quotes","invoices","reports"].includes(v) ? v : "home";
+    let view = ["home","bookings","quotes","invoices","stock","reports"].includes(v) ? v : "home";
     if(view==="reports" && !isAdmin) view = "home";
-    $("homeView").hidden = view!=="home"; $("bookingsView").hidden = view!=="bookings"; $("quotesView").hidden = view!=="quotes"; $("invoicesView").hidden = view!=="invoices"; $("reportsView").hidden = view!=="reports";
+    $("homeView").hidden = view!=="home"; $("bookingsView").hidden = view!=="bookings"; $("quotesView").hidden = view!=="quotes"; $("invoicesView").hidden = view!=="invoices"; $("reportsView").hidden = view!=="reports"; $("stockView").hidden = view!=="stock";
     document.querySelectorAll("[data-nav]").forEach(a=>a.setAttribute("aria-current", a.dataset.nav===view ? "page" : "false"));
     if(view!=="bookings"){ closeForm(); closeView(); closeDay(); }
     if(view==="quotes" && $("qEditView").hidden && $("qDocView").hidden && $("cDocView").hidden) showQList();
     if(view==="invoices" && $("iEditView").hidden && $("iDocView").hidden && $("saleEditView").hidden && $("saleDocView").hidden && $("rDocView").hidden && $("sDocView").hidden) showIList();
     if(view==="reports") renderReports();
-    document.title = (view==="home" ? "" : ({bookings:"Bookings",quotes:"Quotes",invoices:"Invoices",reports:"Reports"})[view]+" · ") + "Base Bush Lounge";
+    if(view==="stock"){ if(!stk.loaded) loadStock(); else if($("stkCountView").hidden && $("stkPurchaseView").hidden) renderStock(); }
+    document.title = (view==="home" ? "" : ({bookings:"Bookings",quotes:"Quotes",invoices:"Invoices",stock:"Stock",reports:"Reports"})[view]+" · ") + "Base Bush Lounge";
   }
   window.addEventListener("hashchange", ()=>{ route(); window.scrollTo(0,0); });
   const go = v => { if(location.hash!=="#"+v) location.hash = v; else route(); };
@@ -3809,7 +4306,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     $("navReports").hidden = !isAdmin; $("tileReports").hidden = !isAdmin; if(!isAdmin && location.hash==="#reports") go("home"); else if(isAdmin && location.hash==="#reports") route();
     if(started) return; started = true;
     $("airbnbPanel").hidden = !isAdmin;
-    render(); await loadAll(); if(isAdmin){ loadStaff(); loadFeeds(); }
+    render(); await loadAll(); if(isAdmin){ loadStaff(); loadFeeds(); } loadStock();
     channel = sb.channel("bookings-live")
       .on("postgres_changes",{event:"*",schema:"public",table:"bookings"}, scheduleReload)
       .on("postgres_changes",{event:"*",schema:"public",table:"clients"}, scheduleReload)
@@ -3819,6 +4316,9 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
       .on("postgres_changes",{event:"*",schema:"public",table:"job_costs"}, scheduleReload)
       .on("postgres_changes",{event:"*",schema:"public",table:"overheads"}, scheduleReload)
       .on("postgres_changes",{event:"*",schema:"public",table:"sales"}, scheduleReload)
+      .on("postgres_changes",{event:"*",schema:"public",table:"stock_items"}, scheduleStockReload)
+      .on("postgres_changes",{event:"*",schema:"public",table:"stock_counts"}, scheduleStockReload)
+      .on("postgres_changes",{event:"*",schema:"public",table:"stock_purchases"}, scheduleStockReload)
       .on("postgres_changes",{event:"*",schema:"public",table:"calendar_feeds"}, ()=>{ if(isAdmin) loadFeeds(); })
       .subscribe();
     document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) scheduleReload(); });
