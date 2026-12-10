@@ -404,11 +404,11 @@ input:disabled{opacity:.7}
 .lk-ed select,.lk-ed input{min-height:42px;font-size:16px}
 #stkUnlinked:empty{display:none}
 @media (max-width:560px){.navlinks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.navlinks a{font-size:14px;padding:8px 4px}}
-@media (max-width:700px){
+@media (max-width:900px){
   #stockView .tablewrap{display:block;overflow:visible}
   #stockView .btable thead{display:none}
   #stockView .btable,#stockView .btable tbody,#stockView .btable tfoot{display:block}
-  #stockView .btable tr{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px;padding:10px 12px;margin:0 0 8px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+  #stockView .btable tr{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:2px 16px;padding:10px 12px;margin:0 0 8px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
   #stockView .btable td{display:flex;justify-content:space-between;gap:8px;padding:2px 0;border:0;text-align:right}
   #stockView .btable td:first-child{grid-column:1/-1;text-align:left;display:block;padding-bottom:4px}
   #stockView .btable td[data-l]:not(:first-child)::before{content:attr(data-l);color:var(--muted);font-size:.8em;text-align:left}
