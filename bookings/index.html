@@ -1241,6 +1241,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
         <button type="button" id="sdocBack">← All invoices &amp; sales</button>
         <button type="button" id="sdocEdit">Edit</button>
         <button type="button" id="sdocInvoice" hidden>Issue invoice</button>
+        <button type="button" class="primary" id="sdocReopen" hidden>Reopen tab · add more drinks</button>
         <button type="button" class="ghost" id="sdocDelete" hidden style="color:var(--danger)">Delete sale</button>
         <span style="flex:1"></span>
         <button type="button" class="printbtn" id="sdocPrint2">Print</button>
@@ -4183,6 +4184,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     $("sdocInvoice").hidden = isOpen || !!s.invoice_no || bal <= 0.005;
     $("tabBox").hidden = !isOpen; if(isOpen){ if(tbSale!==s.id){ tbSale = s.id; tbRound = tbLoadDraft(s.id); $("tb-search").value = ""; if(tbRound.length) setTimeout(()=>toast("Unsaved drinks from earlier are back in “This round” — tap Add to tab or Save tab."), 50); } renderTabBox(s); }
     $("sdocRoundsWrap").hidden = !SHOW_SERVED_TIMES || !(s.rounds||[]).length;
+    $("sdocReopen").hidden = !(s.is_tab && s.tab_status==="closed");
     $("sdocDelete").hidden = !isAdmin; $("sdocDelete").textContent = s.is_tab ? "Delete tab" : "Delete sale"; $("sdocWho").textContent = saleWho(s);
     $("tb-delete").hidden = !isAdmin;
     $("sp-date").value = todayISO(); $("sp-amt").value = bal > 0.005 ? bal : ""; $("sp-ref").value = "";
@@ -4238,6 +4240,18 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     toast(`${s.is_tab?"Bar tab":"Sale"} ${s.sale_no} deleted`); await loadAll(); showIList(); renderSales();
   }
   $("sdocDelete").onclick = ()=>deleteSale(docSaleId);
+  $("sdocReopen").onclick = async ()=>{
+    const s = sales.find(x=>x.id===docSaleId); if(!s) return;
+    const paid = salePaid(s);
+    const msg = `Reopen ${s.client_name}'s tab (${s.sale_no}) to add more drinks?` +
+      (s.invoice_no ? `\n\nInvoice ${s.invoice_no} keeps its number and will show the new total when you close the tab again.` : "") +
+      (paid > 0.005 ? `\n\nP ${qm(paid)} has already been paid — the extra drinks will show as a balance still to pay.` : "") +
+      (saleTip(s) ? `\n\nThe tip of P ${qm(saleTip(s))} stays as it is; you can change it when you close the tab.` : "");
+    if(!confirm(msg)) return;
+    const r = await sb.from("sales").update({tab_status:"open", tab_closed_at:null}).eq("id", s.id);
+    if(r.error){ toast("Couldn't reopen: "+r.error.message); return; }
+    toast(`Tab ${s.sale_no} reopened — add the new drinks`); await loadAll(); showSale(s.id);
+  };
   $("sPayForm").addEventListener("submit", async e=>{
     e.preventDefault(); const s = sales.find(x=>x.id===docSaleId); if(!s) return;
     const amt = Math.round(Number($("sp-amt").value||0)*100)/100; if(!amt){ toast("Enter the amount paid."); $("sp-amt").focus(); return; }
