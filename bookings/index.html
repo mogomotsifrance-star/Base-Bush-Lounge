@@ -2493,7 +2493,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
 
   // ---- what each sale line takes out of stock ----
   const SHOTS_PER_BOTTLE = 30, GLASSES_PER_BOTTLE = 5;   // 750ml bottle: 25ml shots; wine: 150ml glasses
-  const MIXER_STOCK = {"tonic":"Schweppes Tonic","schweppes tonic":"Schweppes Tonic","pink tonic":"Pink Tonic","lemonade":"Lemonade","dry lemon":"Dry Lemon","soda water":"Soda Water","soda":"Soda Water","coke":"Coke (Coca-Cola)","coke (coca-cola)":"Coke (Coca-Cola)","coca-cola":"Coke (Coca-Cola)","coke zero":"Coke Zero","sprite":"Sprite","red bull 250ml":"Red Bull 250ml","red bull":"Red Bull 250ml"};
+  const MIXER_STOCK = {"tonic":"Schweppes Tonic","schweppes tonic":"Schweppes Tonic","pink tonic":"Pink Tonic","lemonade":"Lemonade","dry lemon":"Dry Lemon","soda water":"Soda Water","soda":"Soda Water","coke":"Coke (Coca-Cola)","coke (coca-cola)":"Coke (Coca-Cola)","coca-cola":"Coke (Coca-Cola)","coke zero":"Coke Zero","sprite":"Sprite","red bull 250ml":"Red Bull 250ml","red bull":"Red Bull 250ml","ginger ale":"Ginger Ale"};
   const stkByName = n => stk.items.find(i=>fold(i.name)===fold(n));
   function autoParts(desc){
     const d = String(desc||"").trim(); let m;
@@ -3933,7 +3933,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     return withDate ? `${d.toLocaleDateString("en-GB",{day:"numeric",month:"short"})} ${t}` : t; };
   const BAR = "Bar · ", SHOTS = "Bar · Spirit shots";
   const isSpiritDouble = c => /^Bar · .*doubles$/.test(c||"") && c!=="Bar · Gin doubles";
-  const MIXERS = ["Schweppes Tonic","Pink Tonic","Lemonade","Dry Lemon","Soda Water","Coke (Coca-Cola)","Coca-Cola","Coke Zero","Sprite","Red Bull 250ml"];
+  const MIXERS = ["Schweppes Tonic","Pink Tonic","Lemonade","Dry Lemon","Soda Water","Ginger Ale","Coke (Coca-Cola)","Coca-Cola","Coke Zero","Sprite","Red Bull 250ml"];
   const JUICE_MIXERS = ["Orange juice","Cranberry juice","Pineapple juice","Apple juice","Mango juice","Passion Fruit juice","Guava juice"];
   let tbCat = "", tbMixFor = null, tbMixDouble = false;
   const barCats = () => [...new Set(prices.filter(x=>x.active!==false && x.category.startsWith(BAR)).map(x=>x.category))];
