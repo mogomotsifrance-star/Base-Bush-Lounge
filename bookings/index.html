@@ -1285,6 +1285,8 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <button type="button" class="primary" id="tb-closeinv">Close tab · issue invoice to pay</button>
               <button type="button" id="tb-closepay">Close tab · take payment now</button>
+              <span style="flex:1"></span>
+              <button type="button" class="ghost" id="tb-delete" hidden style="color:var(--danger)">Delete tab</button>
             </div>
           </div>
           <details class="tblog" id="tbOnWrap" open><summary id="tbOnSum">On this tab</summary><div id="tbOn"></div></details>
@@ -3792,16 +3794,16 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
       <td>${esc(s.client_name)}${s.client_phone?`<div class="sub2">${esc(s.client_phone)}</div>`:""}${s.captured_by?`<div class="sub2">by ${esc(s.captured_by)}${s.edited_by?` · edited by ${esc(s.edited_by)}`:""}</div>`:""}</td>
       <td style="white-space:nowrap">${nice(s.sale_date,{day:"numeric",month:"short",year:"numeric"})}</td>
       <td>${cnt(s)} item${cnt(s)===1?"":"s"}</td><td class="num">${pula(s.total)}</td><td class="num">${saleBal(s)>0.005?pula(saleBal(s)):"—"}</td>
-      <td>${pill(s)}</td><td><button type="button" data-viewsale="${esc(s.id)}">View</button></td></tr>`).join("")
+      <td>${pill(s)}</td><td style="white-space:nowrap"><button type="button" data-viewsale="${esc(s.id)}">View</button>${isAdmin?` <button type="button" class="ghost" data-delsale="${esc(s.id)}" aria-label="Delete ${esc(s.sale_no)}" title="Delete" style="color:var(--danger)">🗑</button>`:""}</td></tr>`).join("")
       : `<tr><td colspan="8">${empty}</td></tr>`;
     $("sCards").innerHTML = list.length ? list.map(s=>`<div class="bcard" data-viewsale="${esc(s.id)}" style="cursor:pointer">
       <div class="top"><strong>${esc(s.sale_no)} · ${esc(s.client_name)}</strong>${pill(s)}</div>
-      <div class="meta">${nice(s.sale_date,{day:"numeric",month:"short"})} · ${cnt(s)} item${cnt(s)===1?"":"s"} · Total ${pula(s.total)}${saleBal(s)>0.005?` · to pay ${pula(saleBal(s))}`:""}${s.captured_by?` · by ${esc(s.captured_by)}`:""}</div></div>`).join("") : empty;
+      <div class="meta">${nice(s.sale_date,{day:"numeric",month:"short"})} · ${cnt(s)} item${cnt(s)===1?"":"s"} · Total ${pula(s.total)}${saleBal(s)>0.005?` · to pay ${pula(saleBal(s))}`:""}${s.captured_by?` · by ${esc(s.captured_by)}`:""}</div>${isAdmin?`<div style="text-align:right;margin-top:6px"><button type="button" class="ghost" data-delsale="${esc(s.id)}" style="color:var(--danger);min-height:36px">🗑 Delete ${s.is_tab?"tab":"sale"}</button></div>`:""}</div>`).join("") : empty;
   }
   $("stabs").addEventListener("click", e=>{ const t = e.target.closest("[data-stab]"); if(!t) return; sTab = t.dataset.stab;
     $("stabs").querySelectorAll("[data-stab]").forEach(x=>x.setAttribute("aria-selected", x===t?"true":"false")); renderSales(); });
   $("sSearch").addEventListener("input", renderSales);
-  ["sBody","sCards"].forEach(id=>$(id).addEventListener("click", e=>{ const v = e.target.closest("[data-viewsale]"); if(v) showSale(v.dataset.viewsale); }));
+  ["sBody","sCards"].forEach(id=>$(id).addEventListener("click", e=>{ const d = e.target.closest("[data-delsale]"); if(d){ e.stopPropagation(); deleteSale(d.dataset.delsale); return; } const v = e.target.closest("[data-viewsale]"); if(v) showSale(v.dataset.viewsale); }));
 
   // ---- editor ----
   let sOpeningTab = false;
@@ -4151,6 +4153,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     if(how!=="inv"){ $("sPayForm").scrollIntoView({behavior:"smooth", block:"center"}); $("sp-amt").focus(); }
   }
   $("tb-closepay").onclick = ()=>closeTab("pay");
+  $("tb-delete").onclick = ()=>deleteSale(docSaleId);
   $("tb-closeinv").onclick = ()=>closeTab("inv");
 
   async function saveTip(amount){
@@ -4178,7 +4181,8 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     $("sdocInvoice").hidden = isOpen || !!s.invoice_no || bal <= 0.005;
     $("tabBox").hidden = !isOpen; if(isOpen){ if(tbSale!==s.id){ tbSale = s.id; tbRound = tbLoadDraft(s.id); $("tb-search").value = ""; if(tbRound.length) setTimeout(()=>toast("Unsaved drinks from earlier are back in “This round” — tap Add to tab or Save tab."), 50); } renderTabBox(s); }
     $("sdocRoundsWrap").hidden = !SHOW_SERVED_TIMES || !(s.rounds||[]).length;
-    $("sdocDelete").hidden = !isAdmin; $("sdocWho").textContent = saleWho(s);
+    $("sdocDelete").hidden = !isAdmin; $("sdocDelete").textContent = s.is_tab ? "Delete tab" : "Delete sale"; $("sdocWho").textContent = saleWho(s);
+    $("tb-delete").hidden = !isAdmin;
     $("sp-date").value = todayISO(); $("sp-amt").value = bal > 0.005 ? bal : ""; $("sp-ref").value = "";
     $("sTipForm").hidden = isOpen || !(Number(s.total) > 0) || (bal <= 0.005 && !saleTip(s));
     if(document.activeElement !== $("tip-amt")) $("tip-amt").value = saleTip(s) || "";
@@ -4220,10 +4224,18 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
   $("sdocInvoice").onclick = async ()=>{ const s = sales.find(x=>x.id===docSaleId); if(!s) return;
     const r = await sb.rpc("issue_sale_invoice", {p_sale:s.id, p_due:null});
     toast(r.error ? "Couldn't issue invoice: "+r.error.message : `Invoice ${r.data} issued for ${s.sale_no}`); if(!r.error){ await loadAll(); showSale(s.id, true); } };
-  $("sdocDelete").onclick = async ()=>{ const s = sales.find(x=>x.id===docSaleId); if(!s || !isAdmin) return;
-    if(!confirm(`Delete sale ${s.sale_no}${s.invoice_no?` (invoice ${s.invoice_no})`:""} and its payments/receipts?\n\nThis can't be undone.`)) return;
+  async function deleteSale(id){
+    const s = sales.find(x=>x.id===id); if(!s) return;
+    if(!isAdmin){ toast("Only a supervisor can delete a tab or sale."); return; }
+    const what = s.is_tab ? `${s.client_name}'s bar tab (${s.sale_no})` : `sale ${s.sale_no} (${s.client_name})`;
+    const pays = payments.filter(p=>p.sale_id===s.id).length;
+    if(!confirm(`Delete ${what}?\n\nTotal P ${qm(s.total)}${s.invoice_no?` · invoice ${s.invoice_no} is deleted with it`:""}${pays?` · ${pays} payment${pays===1?"":"s"}/receipt${pays===1?"":"s"} deleted with it`:""}.\nDrinks on it go back into stock.\n\nThis can't be undone.`)) return;
     const r = await sb.from("sales").delete().eq("id", s.id);
-    toast(r.error ? "Couldn't delete: "+r.error.message : `${s.sale_no} deleted`); if(!r.error){ await loadAll(); showIList(); } };
+    if(r.error){ toast("Couldn't delete: "+r.error.message); return; }
+    try{ localStorage.removeItem("bbl-tabdraft-"+s.id); }catch(e){}
+    toast(`${s.is_tab?"Bar tab":"Sale"} ${s.sale_no} deleted`); await loadAll(); showIList(); renderSales();
+  }
+  $("sdocDelete").onclick = ()=>deleteSale(docSaleId);
   $("sPayForm").addEventListener("submit", async e=>{
     e.preventDefault(); const s = sales.find(x=>x.id===docSaleId); if(!s) return;
     const amt = Math.round(Number($("sp-amt").value||0)*100)/100; if(!amt){ toast("Enter the amount paid."); $("sp-amt").focus(); return; }
