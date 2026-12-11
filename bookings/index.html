@@ -2495,12 +2495,12 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
 
   // ---- what each sale line takes out of stock ----
   const SHOTS_PER_BOTTLE = 30, GLASSES_PER_BOTTLE = 5;   // 750ml bottle: 25ml shots; wine: 150ml glasses
-  const MIXER_STOCK = {"tonic":"Schweppes Tonic","schweppes tonic":"Schweppes Tonic","pink tonic":"Pink Tonic","lemonade":"Lemonade","dry lemon":"Dry Lemon","soda water":"Soda Water","soda":"Soda Water","coke":"Coke (Coca-Cola)","coke (coca-cola)":"Coke (Coca-Cola)","coca-cola":"Coke (Coca-Cola)","coke zero":"Coke Zero","sprite":"Sprite","red bull 250ml":"Red Bull 250ml","red bull":"Red Bull 250ml","ginger ale":"Ginger Ale"};
+  const MIXER_STOCK = {"tonic":"Schweppes Tonic","schweppes tonic":"Schweppes Tonic","pink tonic":"Pink Tonic","lemonade":"Lemonade","dry lemon":"Dry Lemon","soda water":"Soda Water","soda":"Soda Water","coke":"Coke (Coca-Cola)","coke (coca-cola)":"Coke (Coca-Cola)","coca-cola":"Coke (Coca-Cola)","coke zero":"Coke Zero","sprite":"Sprite","red bull 250ml":"Red Bull 250ml","red bull":"Red Bull 250ml","ginger ale":"Ginger Ale","sugar free tonic":"Sugar Free Tonic"};
   const stkByName = n => stk.items.find(i=>fold(i.name)===fold(n));
   function autoParts(desc){
     const d = String(desc||"").trim(); let m;
     const bottle = x => stkByName(`${x} (750ml bottle)`), part = (it,q) => it ? [{item_id:it.id, qty:q}] : null;
-    const mixer = x => { const it = stkByName(MIXER_STOCK[fold(x)] || x); return it ? [{item_id:it.id, qty:1}] : []; };
+    const mixer = x => { x = String(x).replace(/^dash of /i,""); const it = stkByName(MIXER_STOCK[fold(x)] || x); return it ? [{item_id:it.id, qty:1}] : []; };
     let it = stkByName(d); if(it) return [{item_id:it.id, qty:1}];                         // beers, soft drinks… sold as they are stocked
     if((m = /^(.+?) - bottle(?: 750ml)?$/i.exec(d))){ it = bottle(m[1]) || stkByName(`${m[1]} (bottle)`); if(it) return [{item_id:it.id, qty:1}]; }
     if((m = /^(.+?) - glass$/i.exec(d))){ it = stkByName(`${m[1]} (bottle)`); if(it) return [{item_id:it.id, qty:1/GLASSES_PER_BOTTLE}]; }
@@ -3935,9 +3935,9 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     return withDate ? `${d.toLocaleDateString("en-GB",{day:"numeric",month:"short"})} ${t}` : t; };
   const BAR = "Bar · ", SHOTS = "Bar · Spirit shots";
   const isSpiritDouble = c => /^Bar · .*doubles$/.test(c||"") && c!=="Bar · Gin doubles";
-  const MIXERS = ["Schweppes Tonic","Pink Tonic","Lemonade","Dry Lemon","Soda Water","Ginger Ale","Coke (Coca-Cola)","Coca-Cola","Coke Zero","Sprite","Red Bull 250ml"];
+  const MIXERS = ["Schweppes Tonic","Sugar Free Tonic","Pink Tonic","Lemonade","Dry Lemon","Soda Water","Ginger Ale","Coke (Coca-Cola)","Coca-Cola","Coke Zero","Sprite","Red Bull 250ml"];
   const JUICE_MIXERS = ["Orange juice","Cranberry juice","Pineapple juice","Apple juice","Mango juice","Passion Fruit juice","Guava juice"];
-  let tbCat = "", tbMixFor = null, tbMixDouble = false;
+  let tbCat = "", tbMixFor = null, tbMixDouble = false, tbMixDash = false;
   const barCats = () => [...new Set(prices.filter(x=>x.active!==false && x.category.startsWith(BAR)).map(x=>x.category))];
   const catLabel = c => c.replace(BAR, "");
   const fold = t => String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/['’`]/g,"");
@@ -4003,19 +4003,21 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     $("tbMix").hidden = false;
     $("tbMix").innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><strong>${esc(name)}</strong><button type="button" class="ghost" data-mixx aria-label="Cancel">✕</button></div>
       <div class="opts"><button type="button" data-mixsize="1" aria-pressed="${!tbMixDouble}">Single (25ml) P ${qm(pr.unit_price)}</button><button type="button" data-mixsize="2" aria-pressed="${tbMixDouble}">Double (50ml) P ${qm(2*pr.unit_price)}</button></div>
-      <div class="opts"><button type="button" class="primary" data-mix="">Neat / on ice · P ${qm(base)}</button>${mixers.map(m=>`<button type="button" data-mix="${esc(m.id)}">+ ${esc(m.description.replace("Schweppes ","").replace(" (Coca-Cola)",""))} · P ${qm(base+Number(m.unit_price))}</button>`).join("")}</div>
-      ${juices.length ? `<p class="eyebrow" style="margin:10px 0 0">With juice</p><div class="opts">${juices.map(m=>`<button type="button" data-mix="${esc(m.id)}">+ ${esc(m.description)} · P ${qm(base+Number(m.unit_price))}</button>`).join("")}</div>` : ""}`;
+      <div class="opts"><span class="hint" style="margin:0;align-self:center">Mixer:</span><button type="button" data-mixdash="0" aria-pressed="${!tbMixDash}">Full mixer</button><button type="button" data-mixdash="1" aria-pressed="${tbMixDash}">Dash</button></div>
+      <div class="opts"><button type="button" class="primary" data-mix="">Neat / on ice · P ${qm(base)}</button>${mixers.map(m=>`<button type="button" data-mix="${esc(m.id)}">+ ${tbMixDash?"dash of ":""}${esc(m.description.replace("Schweppes ","").replace(" (Coca-Cola)",""))} · P ${qm(base+Number(m.unit_price))}</button>`).join("")}</div>
+      ${juices.length ? `<p class="eyebrow" style="margin:10px 0 0">With juice</p><div class="opts">${juices.map(m=>`<button type="button" data-mix="${esc(m.id)}">+ ${tbMixDash?"dash of ":""}${esc(m.description)} · P ${qm(base+Number(m.unit_price))}</button>`).join("")}</div>` : ""}`;
   }
   $("tbChips").addEventListener("click", e=>{ const b = e.target.closest("[data-tbcat]"); if(!b) return; tbCat = b.dataset.tbcat; renderTabGrid(); });
   $("tbMix").addEventListener("click", e=>{
     if(e.target.closest("[data-mixx]")){ tbMixFor = null; $("tbMix").hidden = true; return; }
     const sz = e.target.closest("[data-mixsize]"); if(sz){ tbMixDouble = sz.dataset.mixsize==="2"; renderTabMix(); return; }
+    const dz = e.target.closest("[data-mixdash]"); if(dz){ tbMixDash = dz.dataset.mixdash==="1"; renderTabMix(); return; }
     const mb = e.target.closest("[data-mix]"); if(!mb) return;
     const pr = prices.find(x=>x.id===tbMixFor); if(!pr) return;
     const name = pr.description.replace(/ - shot.*$/,""), m = mb.dataset.mix ? prices.find(x=>x.id===mb.dataset.mix) : null;
-    const desc = `${name} - ${tbMixDouble ? "double (50ml)" : "single (25ml)"}${m ? ` + ${m.description.replace("Schweppes ","").replace(" (Coca-Cola)","")}` : ""}`;
+    const desc = `${name} - ${tbMixDouble ? "double (50ml)" : "single (25ml)"}${m ? ` + ${tbMixDash?"dash of ":""}${m.description.replace("Schweppes ","").replace(" (Coca-Cola)","")}` : ""}`;
     tbAddLine(desc, Number(pr.unit_price)*(tbMixDouble?2:1) + (m ? Number(m.unit_price) : 0));
-    tbMixFor = null; $("tbMix").hidden = true;
+    tbMixFor = null; tbMixDash = false; $("tbMix").hidden = true;
   });
   const tbDraftKey = id => "bbl-tabdraft-" + id;
   function tbSaveDraft(){ try{ if(!tbSale) return; if(tbRound.length) localStorage.setItem(tbDraftKey(tbSale), JSON.stringify(tbRound)); else localStorage.removeItem(tbDraftKey(tbSale)); }catch(e){} }
@@ -4052,9 +4054,9 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
   $("tb-search").addEventListener("keydown", e=>{ if(e.key!=="Enter") return; e.preventDefault();
     const first = $("tbGrid").querySelector("[data-tbadd]"); if(first){ first.click(); if(!$("tbMix").hidden) return; $("tb-search").value = ""; renderTabGrid(); } });
   $("tbGrid").addEventListener("click", e=>{ const b = e.target.closest("[data-tbadd]"); if(!b) return; const pr = prices.find(x=>x.id===b.dataset.tbadd); if(!pr) return;
-    if(pr.category===SHOTS){ tbMixFor = pr.id; tbMixDouble = false; renderTabMix(); $("tbMix").scrollIntoView({block:"nearest", behavior:"smooth"}); return; }
+    if(pr.category===SHOTS){ tbMixFor = pr.id; tbMixDouble = false; tbMixDash = false; renderTabMix(); $("tbMix").scrollIntoView({block:"nearest", behavior:"smooth"}); return; }
     if(isSpiritDouble(pr.category)){ const nm = pr.description.replace(/ - double.*$/,""), shot = prices.find(x=>x.category===SHOTS && x.active!==false && x.description.replace(/ - shot.*$/,"")===nm);
-      if(shot){ tbMixFor = shot.id; tbMixDouble = true; renderTabMix(); $("tbMix").scrollIntoView({block:"nearest", behavior:"smooth"}); return; } }
+      if(shot){ tbMixFor = shot.id; tbMixDouble = true; tbMixDash = false; renderTabMix(); $("tbMix").scrollIntoView({block:"nearest", behavior:"smooth"}); return; } }
     tbAddLine(pr.description, Number(pr.unit_price)); });
   $("tbRound").addEventListener("click", e=>{
     const q = e.target.closest("[data-tbq]"); if(q){ const i = tbRound[+q.dataset.tbq]; i.qty += +q.dataset.d; if(i.qty<=0) tbRound.splice(+q.dataset.tbq,1); renderTabRound(); return; }
