@@ -1396,7 +1396,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
         <button type="button" class="printbtn" id="sdPrint2">Print</button>
         <button type="button" class="primary" id="sdPrint">Download statement (PDF)</button>
       </div>
-      <div class="docwrap"><label class="check" id="sdAmendWrap" hidden style="margin:0 0 8px"><input type="checkbox" id="sdAmend"> Show amended-invoice lines (each revision) on this statement</label><div class="qdoc" id="sdoc"></div></div>
+      <div class="docwrap"><label class="check" id="sdAmendWrap" hidden style="margin:0 0 8px"><input type="checkbox" id="sdAmend"> Show that this invoice was amended (revision lines on the statement, “Amended invoice” on the invoice)</label><div class="qdoc" id="sdoc"></div></div>
     </div>
 
     <!-- Client statement across several walk-in sales / bar tabs -->
@@ -3650,11 +3650,11 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     }
     $("idoc").innerHTML = (paidOn ? `<div class="paidstamp" aria-label="Paid in full"><div class="w">PAID</div><div class="d">IN FULL · ${paidOn.split("-").reverse().join("/")}</div></div>` : "") + `
       <div class="qtop"><img src="logo.png" alt="Base Bush Lounge">
-        <div class="qno">${i.revision>1?`<div class="tag">AMENDED INVOICE · REVISION ${i.revision}</div>`:""}<h2>INVOICE NO: ${esc(i.invoice_no)}</h2>
+        <div class="qno">${i.revision>1 && !invPlain(i)?`<div class="tag">AMENDED INVOICE · REVISION ${i.revision}</div>`:""}<h2>INVOICE NO: ${esc(i.invoice_no)}</h2>
           <div><b>QUOTE REF: ${esc(q.quote_no||"")}</b></div>${q.client_ref?`<div><b>CLIENT REF: ${esc(q.client_ref)}</b></div>`:""}
           <div>DATE: ${i.invoice_date.replace(/-/g,"/")}</div>${i.due_date?`<div>DUE DATE: ${i.due_date.replace(/-/g,"/")}</div>`:""}</div></div>
       ${docParties(c)}
-      ${i.revision>1 ? `<div class="amend"><b>Amended invoice.</b> This revision replaces revision ${i.revision-1}${prev?` dated ${prev.invoice_date.replace(/-/g,"/")} (total P${qm(prev.total)})`:""}.${i.amendment_note?` Reason: ${esc(i.amendment_note)}`:""}</div>` : ""}
+      ${i.revision>1 && !invPlain(i) ? `<div class="amend"><b>Amended invoice.</b> This revision replaces revision ${i.revision-1}${prev?` dated ${prev.invoice_date.replace(/-/g,"/")} (total P${qm(prev.total)})`:""}.${i.amendment_note?` Reason: ${esc(i.amendment_note)}`:""}</div>` : ""}
       ${docEvent(evq,c)}${docLines(i.items||[])}
       <div class="bottom">
         ${DOC_BANK}
@@ -4436,6 +4436,8 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
   });
 
   // ---- statement of account (deposit paid, balance outstanding) ----
+  // "plain" invoices: amended, but the client's invoice and statement don't show it (set per invoice number)
+  const invPlain = i => invoices.some(x=>x.invoice_no===i.invoice_no && x.stmt_single);
   $("sdAmend").addEventListener("change", async ()=>{ const i = invoices.find(x=>x.id===docInvId); if(!i) return;
     const r = await sb.rpc("set_stmt_single", {p_invoice_no:i.invoice_no, p_on:!$("sdAmend").checked});
     if(r.error){ toast("Couldn't save: "+r.error.message); return; }
@@ -4449,7 +4451,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     const rows = [];
     let prevTotal = 0;
     // "single" statements show the invoice once at its latest total, without the amended-invoice lines
-    const single = i.revision>1 && invoices.some(x=>x.invoice_no===i.invoice_no && x.stmt_single);
+    const single = i.revision>1 && invPlain(i);
     $("sdAmendWrap").hidden = !(i.revision>1); $("sdAmend").checked = !single;
     if(single) rows.push({d:invoices.filter(x=>x.invoice_no===i.invoice_no).reduce((m,x)=>x.revision===1?x.invoice_date:m, i.invoice_date), k:-1, t:`Invoice ${i.invoice_no}${q.event_name?` · ${q.event_name}`:""}`, ch:Number(i.total), cr:0});
     else invoices.filter(x=>x.invoice_no===i.invoice_no && x.revision<=i.revision).sort((a,b)=>a.revision-b.revision).forEach(r=>{
@@ -4493,7 +4495,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
   $("sdPrint").onclick = e=>{ const i = invoices.find(x=>x.id===docInvId); if(!i) return;
     savePdf($("sdoc"), `Statement ${fileSafe(i.invoice_no)} - ${fileSafe(clientOf(i.client_id))}.pdf`, e.currentTarget); };
   $("idPrint").onclick = e=>{ const i = invoices.find(x=>x.id===docInvId); if(!i) return;
-    savePdf($("idoc"), `${fileSafe(i.invoice_no)}${i.revision>1?` rev ${i.revision}`:""} - ${fileSafe(clientOf(i.client_id))}.pdf`, e.currentTarget); };
+    savePdf($("idoc"), `${fileSafe(i.invoice_no)}${i.revision>1 && !invPlain(i)?` rev ${i.revision}`:""} - ${fileSafe(clientOf(i.client_id))}.pdf`, e.currentTarget); };
   $("sdPrint2").onclick = ()=>window.print();
   $("idPrint2").onclick = ()=>window.print();
   $("idBack").onclick = ()=>{ showIList(); window.scrollTo(0,0); };
