@@ -284,14 +284,14 @@ html,body{max-width:100%;overflow-x:hidden}
   html,body{background:#fff!important}
   :root{padding:0}
   body *{visibility:hidden}
-  #qdoc,#qdoc *,#idoc,#idoc *,#cdoc,#cdoc *,#sdoc,#sdoc *,#rdoc,#rdoc *,#saledoc,#saledoc *{visibility:visible}
+  #qdoc,#qdoc *,#idoc,#idoc *,#cdoc,#cdoc *,#sdoc,#sdoc *,#rdoc,#rdoc *,#saledoc,#saledoc *,#adoc,#adoc *{visibility:visible}
   body.rprint #reportsView,body.rprint #reportsView *{visibility:visible}
   body.rprint #reportsView{position:absolute;left:0;top:0;width:100%;display:grid;gap:12px}
   body.rprint .noprint,body.rprint #reportsView > header{display:none!important}
   body.rprint .ptitle{display:block;margin:0;font-family:var(--display)}
   body.rprint .panel,body.rprint .kpi{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   body.rprint .tablewrap{overflow:visible}
-  #qdoc,#idoc,#cdoc,#sdoc,#rdoc,#saledoc{position:absolute;left:0;top:0;width:100%;min-height:0;box-shadow:none;padding:0}
+  #qdoc,#idoc,#cdoc,#sdoc,#rdoc,#saledoc,#adoc{position:absolute;left:0;top:0;width:100%;min-height:0;box-shadow:none;padding:0}
   .docwrap{overflow:visible}
 }
 .check{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);font-weight:500;cursor:pointer}
@@ -320,6 +320,9 @@ input:disabled{opacity:.7}
 .qdoc table.stmt td{padding:6px 8px;border-bottom:1px solid #ddd;vertical-align:top}
 .qdoc table.stmt .r{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .qdoc table.stmt tfoot td{font-weight:700;border-top:1.5px solid #111;border-bottom:0}
+.qdoc table.stmt tr.sub td{border-bottom:0;padding-top:0;color:#555;font-size:10.5px}
+.adpick{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);cursor:pointer}
+.adpick input{width:auto}.adpick .a{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
 .qdoc .stmtsum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1.5px solid #111;margin:0 0 16px}
 .qdoc .stmtsum div{padding:8px 10px;border-right:1px solid #111;font-size:11px}
 .qdoc .stmtsum div:last-child{border-right:0;background:#111;color:#fff}
@@ -1242,6 +1245,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
         <button type="button" id="sdocEdit">Edit</button>
         <button type="button" id="sdocInvoice" hidden>Issue invoice</button>
         <button type="button" class="primary" id="sdocReopen" hidden>Reopen tab · add more drinks</button>
+        <button type="button" id="sdocAcct" hidden>Client statement</button>
         <button type="button" class="ghost" id="sdocDelete" hidden style="color:var(--danger)">Delete sale</button>
         <span style="flex:1"></span>
         <button type="button" class="printbtn" id="sdocPrint2">Print</button>
@@ -1383,6 +1387,24 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
         <button type="button" class="primary" id="sdPrint">Download statement (PDF)</button>
       </div>
       <div class="docwrap"><div class="qdoc" id="sdoc"></div></div>
+    </div>
+
+    <!-- Client statement across several walk-in sales / bar tabs -->
+    <div class="view" id="aDocView" hidden>
+      <div class="docbar">
+        <button type="button" id="adBack">← Back</button>
+        <span style="flex:1"></span>
+        <button type="button" class="printbtn" id="adPrint2">Print</button>
+        <button type="button" class="primary" id="adPrint">Download statement (PDF)</button>
+      </div>
+      <div class="docwrap">
+        <section class="paybox" style="display:block">
+          <p class="meta" style="margin:0 0 6px"><b>Include on this statement</b></p>
+          <div id="adPick" style="display:grid;gap:6px"></div>
+          <label class="check" style="margin-top:8px"><input type="checkbox" id="adDetail"> Show the drinks on each tab</label>
+        </section>
+        <div class="qdoc" id="adoc"></div>
+      </div>
     </div>
 
     <!-- Receipt for one payment -->
@@ -1654,6 +1676,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     if(!$("iDocView").hidden && docInvId) showInvoice(docInvId, true);
     if(!$("sDocView").hidden && docInvId) showStatement(docInvId, true);
     if(!$("saleDocView").hidden && docSaleId) showSale(docSaleId, true);
+    if(!$("aDocView").hidden && acctFrom) renderAcct();
   }
   let reloadT; const scheduleReload = ()=>{ clearTimeout(reloadT); reloadT = setTimeout(loadAll, 300); };
   // ---- Airbnb sync (supervisors) ----
@@ -2918,7 +2941,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     document.querySelectorAll("[data-nav]").forEach(a=>a.setAttribute("aria-current", a.dataset.nav===view ? "page" : "false"));
     if(view!=="bookings"){ closeForm(); closeView(); closeDay(); }
     if(view==="quotes" && $("qEditView").hidden && $("qDocView").hidden && $("cDocView").hidden) showQList();
-    if(view==="invoices" && $("iEditView").hidden && $("iDocView").hidden && $("saleEditView").hidden && $("saleDocView").hidden && $("rDocView").hidden && $("sDocView").hidden) showIList();
+    if(view==="invoices" && $("iEditView").hidden && $("iDocView").hidden && $("saleEditView").hidden && $("saleDocView").hidden && $("rDocView").hidden && $("sDocView").hidden && $("aDocView").hidden) showIList();
     if(view==="reports") renderReports();
     if(view==="stock"){ if(!stk.loaded) loadStock(); else if($("stkCountView").hidden && $("stkPurchaseView").hidden) renderStock(); }
     document.title = (view==="home" ? "" : ({bookings:"Bookings",quotes:"Quotes",invoices:"Invoices",stock:"Stock",reports:"Reports"})[view]+" · ") + "Base Bush Lounge";
@@ -3600,7 +3623,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
   function showInvoice(id, quiet){
     const i = invoices.find(x=>x.id===id); if(!i) return;
     docInvId = id;
-    $("iListView").hidden = true; $("iEditView").hidden = true; $("sDocView").hidden = true; $("rDocView").hidden = true; $("saleEditView").hidden = true; $("saleDocView").hidden = true; $("iDocView").hidden = false;
+    $("iListView").hidden = true; $("iEditView").hidden = true; $("sDocView").hidden = true; $("rDocView").hidden = true; $("saleEditView").hidden = true; $("saleDocView").hidden = true; $("aDocView").hidden = true; $("iDocView").hidden = false;
     const q = invQuote(i), c = clientById(i.client_id)||{}, b = invBooking(i);
     const paid = invPaid(i), bal = Math.round((Number(i.total)-paid)*100)/100;
     const revs = invoices.filter(x=>x.invoice_no===i.invoice_no).sort((a,b)=>a.revision-b.revision);
@@ -3698,7 +3721,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     const bal = Math.round((total - upto)*100)/100;
     const fd = d => d ? d.replace(/-/g,"/") : "";
     const method = p.method && !/^(Opening balance|Adjustment)$/.test(p.method) ? p.method : "—";
-    $("iListView").hidden = true; $("iEditView").hidden = true; $("iDocView").hidden = true; $("sDocView").hidden = true; $("saleEditView").hidden = true; $("saleDocView").hidden = true; $("rDocView").hidden = false;
+    $("iListView").hidden = true; $("iEditView").hidden = true; $("iDocView").hidden = true; $("sDocView").hidden = true; $("saleEditView").hidden = true; $("saleDocView").hidden = true; $("aDocView").hidden = true; $("rDocView").hidden = false;
     $("rdoc").innerHTML = (bal <= 0.005 && total > 0 ? `<div class="paidstamp" aria-label="Paid in full"><div class="w">PAID</div><div class="d">IN FULL</div></div>` : "") + `
       <div class="qtop"><img src="logo.png" alt="Base Bush Lounge">
         <div class="qno"><h2>RECEIPT NO: ${esc(p.receipt_no||"")}</h2>
@@ -4177,7 +4200,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
   function showSale(id, quiet){
     const s = sales.find(x=>x.id===id); if(!s) return;
     docSaleId = id;
-    $("iListView").hidden = true; $("iEditView").hidden = true; $("iDocView").hidden = true; $("sDocView").hidden = true; $("rDocView").hidden = true; $("saleEditView").hidden = true; $("saleDocView").hidden = false;
+    $("iListView").hidden = true; $("iEditView").hidden = true; $("iDocView").hidden = true; $("sDocView").hidden = true; $("rDocView").hidden = true; $("saleEditView").hidden = true; $("aDocView").hidden = true; $("saleDocView").hidden = false;
     const paid = salePaid(s), bal = saleBal(s), fd = d => d ? d.replace(/-/g,"/") : "";
     const pays = payments.filter(p=>p.sale_id===s.id).sort((a,b)=>a.paid_on.localeCompare(b.paid_on));
     const isOpen = s.tab_status==="open";
@@ -4185,6 +4208,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     $("tabBox").hidden = !isOpen; if(isOpen){ if(tbSale!==s.id){ tbSale = s.id; tbRound = tbLoadDraft(s.id); $("tb-search").value = ""; if(tbRound.length) setTimeout(()=>toast("Unsaved drinks from earlier are back in “This round” — tap Add to tab or Save tab."), 50); } renderTabBox(s); }
     $("sdocRoundsWrap").hidden = !SHOW_SERVED_TIMES || !(s.rounds||[]).length;
     $("sdocReopen").hidden = !(s.is_tab && s.tab_status==="closed");
+    $("sdocAcct").hidden = !acctSales(s).some(x=>saleBal(x) > 0.005);
     $("sdocDelete").hidden = !isAdmin; $("sdocDelete").textContent = s.is_tab ? "Delete tab" : "Delete sale"; $("sdocWho").textContent = saleWho(s);
     $("tb-delete").hidden = !isAdmin;
     $("sp-date").value = todayISO(); $("sp-amt").value = bal > 0.005 ? bal : ""; $("sp-ref").value = "";
@@ -4228,6 +4252,65 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
   $("sdocInvoice").onclick = async ()=>{ const s = sales.find(x=>x.id===docSaleId); if(!s) return;
     const r = await sb.rpc("issue_sale_invoice", {p_sale:s.id, p_due:null});
     toast(r.error ? "Couldn't issue invoice: "+r.error.message : `Invoice ${r.data} issued for ${s.sale_no}`); if(!r.error){ await loadAll(); showSale(s.id, true); } };
+
+  // ---- client statement across several sales / tabs ----
+  let acctKey = null, acctSel = new Set(), acctFrom = null;
+  const acctKeyOf = s => s.client_id ? "id:"+s.client_id : "nm:"+fold(s.client_name);
+  const acctSales = s => { const k = acctKeyOf(s); return sales.filter(x=>acctKeyOf(x)===k).sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at))); };
+  function openAcct(saleId){
+    const s = sales.find(x=>x.id===saleId); if(!s) return;
+    acctKey = acctKeyOf(s); acctFrom = saleId;
+    acctSel = new Set(acctSales(s).filter(x=>saleBal(x) > 0.005).map(x=>x.id));
+    $("saleDocView").hidden = true; $("aDocView").hidden = false; renderAcct(); window.scrollTo(0,0);
+  }
+  function renderAcct(){
+    const anchor = sales.find(x=>x.id===acctFrom); if(!anchor) return;
+    const list = acctSales(anchor);
+    $("adPick").innerHTML = list.map(x=>`<label class="adpick"><input type="checkbox" data-adsel="${esc(x.id)}" ${acctSel.has(x.id)?"checked":""}>
+      <span><b>${esc(x.invoice_no||x.sale_no)}</b> · ${x.is_tab?"Bar tab":"Sale"} ${esc(x.sale_no)} · ${nice(x.sale_date,{day:"numeric",month:"short"})}${x.tab_status==="open"?" · <span style='color:var(--amber)'>still open</span>":""}</span>
+      <span class="a">${saleBal(x)>0.005?`P ${qm(saleBal(x))} due`:"Paid"}</span></label>`).join("");
+    const chosen = list.filter(x=>acctSel.has(x.id)), detail = $("adDetail").checked;
+    const c = anchor.client_id ? (clientById(anchor.client_id) || {}) : {name:anchor.client_name, phone:anchor.client_phone, email:anchor.client_email};
+    if(!c.name) c.name = anchor.client_name;
+    const fd = d => d ? d.replace(/-/g,"/") : "";
+    const rows = []; let run = 0;
+    chosen.forEach(x=>{
+      const items = x.items||[];
+      const what = x.is_tab ? `Bar tab ${x.sale_no}` : `Sale ${x.sale_no}`;
+      rows.push({d:x.sale_date, t:`${x.invoice_no?`Invoice ${x.invoice_no} · `:""}${what}`, ch:Number(x.total), cr:0, sub: detail ? items.map(i=>`${fmtQ(i.qty)} × ${esc(i.description)} @ ${qm(i.unit_price)}`).join("<br>") : `${items.reduce((a,i)=>a+Number(i.qty),0)} items`});
+      if(saleTip(x)) rows.push({d:x.sale_date, t:`Tip / gratuity · ${x.invoice_no||x.sale_no}`, ch:saleTip(x), cr:0});
+      payments.filter(p=>p.sale_id===x.id).sort((a,b)=>a.paid_on.localeCompare(b.paid_on)).forEach(p=>{ const a = Number(p.amount);
+        rows.push({d:p.paid_on, t:`${a<0?"Refund":"Payment received"}${p.method?` · ${p.method}`:""}${p.receipt_no?` · ${p.receipt_no}`:""} (${x.invoice_no||x.sale_no})`, ch:a<0?-a:0, cr:a>0?a:0}); });
+    });
+    const charged = rows.reduce((a,r)=>a+r.ch,0), credited = rows.reduce((a,r)=>a+r.cr,0), bal = Math.round((charged-credited)*100)/100;
+    const dues = chosen.map(x=>x.due_date).filter(Boolean).sort(), due = dues[0] || null;
+    const refs = chosen.map(x=>x.invoice_no||x.sale_no);
+    $("adoc").innerHTML = !chosen.length ? `<div class="empty">Tick at least one tab or sale above.</div>` : `
+      <div class="qtop"><img src="logo.png" alt="Base Bush Lounge">
+        <div class="qno"><h2>STATEMENT OF ACCOUNT</h2>
+          <div><b>${chosen.length} invoice${chosen.length===1?"":"s"}: ${esc(refs.join(", "))}</b></div>
+          <div>STATEMENT DATE: ${fd(todayISO())}</div>${due?`<div>BALANCE DUE BY: ${fd(due)}</div>`:""}</div></div>
+      ${docParties(c)}
+      <div class="stmtsum"><div>Total invoiced<b>P${qm(charged)}</b></div><div>Paid to date<b>P${qm(credited)}</b></div><div>Due by<b>${due?nice(due,{day:"numeric",month:"short",year:"numeric"}):"on receipt"}</b></div><div>BALANCE DUE<b>P${qm(Math.max(0,bal))}</b></div></div>
+      <table class="stmt"><thead><tr><th style="width:84px">Date</th><th>Details</th><th class="r">Charges</th><th class="r">Payments</th><th class="r">Balance</th></tr></thead>
+        <tbody>${rows.map(r=>{ run = Math.round((run + r.ch - r.cr)*100)/100; return `<tr><td>${fd(r.d)}</td><td>${esc(r.t)}</td><td class="r">${r.ch?qm(r.ch):""}</td><td class="r">${r.cr?qm(r.cr):""}</td><td class="r">${run<0?"−":""}${qm(Math.abs(run))}</td></tr>${r.sub?`<tr class="sub"><td></td><td colspan="4">${r.sub}</td></tr>`:""}`; }).join("")}</tbody>
+        <tfoot><tr><td></td><td>Balance due</td><td class="r">${qm(charged)}</td><td class="r">${qm(credited)}</td><td class="r">P${qm(Math.max(0,bal))}</td></tr></tfoot></table>
+      <div class="bottom">${DOC_BANK}
+        <div class="terms" style="margin:0"><h4>Notes</h4><ol>
+          <li>Please pay the balance of <b>P${qm(Math.max(0,bal))}</b>${due?` by ${nice(due,{day:"numeric",month:"long",year:"numeric"})}`:""}.</li>
+          <li>Payment reference: <b>${esc(refs.length===1 ? refs[0] : (c.name||anchor.client_name))}</b>${refs.length>1?` (or the invoice numbers: ${esc(refs.join(", "))})`:""}.</li>
+          <li>Queries: ${BBL_TEL} · ${BBL_EMAIL}</li></ol></div></div>
+      ${DOC_FOOT}`;
+    document.title = `Statement ${anchor.client_name} · Base Bush Lounge`;
+  }
+  $("adPick").addEventListener("change", e=>{ const b = e.target.closest("[data-adsel]"); if(!b) return; if(b.checked) acctSel.add(b.dataset.adsel); else acctSel.delete(b.dataset.adsel); renderAcct(); });
+  $("adDetail").addEventListener("change", renderAcct);
+  $("sdocAcct").onclick = ()=>openAcct(docSaleId);
+  $("adBack").onclick = ()=>{ $("aDocView").hidden = true; if(acctFrom && sales.some(x=>x.id===acctFrom)) showSale(acctFrom); else showIList(); };
+  $("adPrint2").onclick = ()=>window.print();
+  $("adPrint").onclick = e=>{ const a = sales.find(x=>x.id===acctFrom); if(!a) return;
+    savePdf($("adoc"), `Statement ${fileSafe(a.client_name)} ${todayISO()}.pdf`, e.currentTarget); };
+
   async function deleteSale(id){
     const s = sales.find(x=>x.id===id); if(!s) return;
     if(!isAdmin){ toast("Only a supervisor can delete a tab or sale."); return; }
