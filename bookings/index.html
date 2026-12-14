@@ -1171,6 +1171,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
             <button type="button" role="tab" data-stab="open" aria-selected="false">Open tabs<span class="c" id="sc-open"></span></button>
             <button type="button" role="tab" data-stab="due" aria-selected="false">To pay<span class="c" id="sc-due"></span></button>
             <button type="button" role="tab" data-stab="paid" aria-selected="false">Paid<span class="c" id="sc-paid"></span></button>
+            <button type="button" role="tab" data-stab="disc" aria-selected="false">Discount approvals<span class="c" id="sc-disc"></span></button>
           </div>
         </div>
         <div class="listtools"><input type="search" id="sSearch" placeholder="Search sale or invoice number, client" aria-label="Search sales"></div>
@@ -1297,6 +1298,15 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
           <details class="tblog" id="tbOnWrap" open><summary id="tbOnSum">On this tab</summary><div id="tbOn"></div></details>
           <details class="tblog" id="tbLogWrap"><summary id="tbLogSum">Rounds</summary><div id="tbLog"></div></details>
         </section>
+        <div class="approvebar" id="sDiscPend" hidden><span id="sDiscPendTxt"></span><span style="flex:1"></span><button type="button" class="primary" id="sDiscApprove" hidden>Approve discount</button><button type="button" class="ghost" id="sDiscCancel">Cancel request</button></div>
+        <form class="paybox discbox" id="sDiscForm" novalidate hidden>
+          <span class="meta"><b>Discount</b></span>
+          <select id="sd-type" aria-label="Discount type"><option value="percent">% (percent)</option><option value="amount">P (amount)</option></select>
+          <input type="number" id="sd-val" min="0" step="0.01" inputmode="decimal" class="money" placeholder="0" aria-label="Discount value">
+          <button type="submit" id="sd-save" class="primary">Apply discount</button>
+          <button type="button" class="ghost" id="sd-remove" hidden>Remove</button>
+          <span class="meta" id="sd-note"></span>
+        </form>
         <label class="check" id="sdocRoundsWrap" hidden style="margin:0 0 8px"><input type="checkbox" id="sdocRounds" checked> Show the drinks list by round (time served) on the document</label>
         <form class="paybox tipbox" id="sTipForm" novalidate hidden>
           <span class="meta"><b>Tip</b></span>
@@ -3123,8 +3133,8 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
       : `<div class="empty">No line items yet. Use “+ Add line item” below.</div>`);
     qTotals();
   }
-  // Discounts: an amount in Pula or a percentage of the subtotal. Above 15% needs a supervisor (enforced in the database too).
-  const DISC_LIMIT = 15;
+  // Discounts: an amount in Pula or a percentage of the subtotal. Above 20% needs a supervisor (enforced in the database too).
+  const DISC_LIMIT = 20;
   const fmtPct = p => `${Math.round(p*100)/100}%`;
   function discCalc(sub, type, val){
     val = Math.max(0, Number(val)||0);
@@ -3799,6 +3809,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
   const saleDue = s => Math.round((Number(s.total) + saleTip(s))*100)/100;
   const saleBal = s => Math.round((saleDue(s) - salePaid(s))*100)/100;
   const saleWho = s => [s.captured_by ? `Captured by ${s.captured_by}` : "", s.edited_by ? `edited by ${s.edited_by}${s.edited_at ? ` ${nice(s.edited_at.slice(0,10),{day:"numeric",month:"short"})}` : ""}` : ""].filter(Boolean).join(" · ");
+  const salePendDisc = s => s.discount_req_value!=null;
   const saleStatus = s => s.tab_status==="open" ? "open" : saleBal(s) <= 0.005 && Number(s.total) > 0 ? "paid" : "due";
   function salePriceOptions(){
     const act = prices.filter(x=>x.active!==false);
@@ -3811,10 +3822,12 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     const q = ($("sSearch").value||"").trim().toLowerCase();
     const base = sales.filter(s=>!q || [s.sale_no, s.invoice_no, s.client_name, s.client_phone].some(v=>String(v||"").toLowerCase().includes(q)));
     ["all","open","due","paid"].forEach(t=>{ $("sc-"+t).textContent = t==="all" ? base.length : base.filter(s=>saleStatus(s)===t).length; });
-    const list = sTab==="all" ? base : base.filter(s=>saleStatus(s)===sTab);
-    const pill = s => saleStatus(s)==="open" ? `<span class="pill confirmed" style="background:var(--leaf);color:#fff">Open tab</span>` : saleStatus(s)==="paid" ? `<span class="pill confirmed">Paid</span>` : s.invoice_no ? `<span class="pill due">Invoiced · to pay</span>` : `<span class="pill sent">Not paid</span>`;
+    const nDisc = base.filter(salePendDisc).length; $("sc-disc").textContent = nDisc || "";
+    const list = sTab==="all" ? base : sTab==="disc" ? base.filter(salePendDisc) : base.filter(s=>saleStatus(s)===sTab);
+    const pill = s => (salePendDisc(s) ? `<span class="pill due">Discount needs approval</span> ` : "") + basePill(s);
+    const basePill = s => saleStatus(s)==="open" ? `<span class="pill confirmed" style="background:var(--leaf);color:#fff">Open tab</span>` : saleStatus(s)==="paid" ? `<span class="pill confirmed">Paid</span>` : s.invoice_no ? `<span class="pill due">Invoiced · to pay</span>` : `<span class="pill sent">Not paid</span>`;
     const cnt = s => (s.items||[]).reduce((a,i)=>a+Number(i.qty||0),0);
-    const empty = `<div class="empty">${q ? "No sales match that search." : sales.length ? "Nothing here." : "No walk-in sales yet. Use “+ New sale” for drinks or other items bought without a quote."}</div>`;
+    const empty = `<div class="empty">${q ? "No sales match that search." : sTab==="disc" ? "No discounts waiting for approval." : sales.length ? "Nothing here." : "No walk-in sales yet. Use “+ New sale” for drinks or other items bought without a quote."}</div>`;
     $("sBody").innerHTML = list.length ? list.map(s=>`<tr class="click" data-viewsale="${esc(s.id)}">
       <td style="white-space:nowrap"><strong>${esc(s.sale_no)}</strong>${s.invoice_no?`<div class="sub2">${esc(s.invoice_no)}</div>`:""}</td>
       <td>${esc(s.client_name)}${s.client_phone?`<div class="sub2">${esc(s.client_phone)}</div>`:""}${s.captured_by?`<div class="sub2">by ${esc(s.captured_by)}${s.edited_by?` · edited by ${esc(s.edited_by)}`:""}</div>`:""}</td>
@@ -4073,7 +4086,9 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
   }
   function tbTipVal(){ return Math.max(0, Math.round(Number($("tbc-tip").value||0)*100)/100); }
   function tbCloseSum(s){ s = s || sales.find(x=>x.id===docSaleId); if(!s) return; const t = tbTipVal(), tot = Number(s.total);
-    $("tbCloseSum").innerHTML = t ? `Bill P ${qm(tot)} + tip P ${qm(t)} = <b>P ${qm(tot+t)}</b> to pay` : `Bill <b>P ${qm(tot)}</b> to pay (no tip)`;
+    const dl = Number(s.discount_amount) ? ` (after ${discLabel(s)} discount, − P ${qm(s.discount_amount)})` : "";
+    $("tbCloseSum").innerHTML = (t ? `Bill P ${qm(tot)}${dl} + tip P ${qm(t)} = <b>P ${qm(tot+t)}</b> to pay` : `Bill <b>P ${qm(tot)}</b>${dl} to pay (no tip)`)
+      + (salePendDisc(s) ? `<br><span style="color:var(--amber)">A discount is waiting for a supervisor's approval — the tab can be closed once it's approved or cancelled.</span>` : "");
     const pct = tot ? Math.round(t/tot*1000)/10 : 0;
     $("tbCloseSum").parentElement.querySelectorAll("[data-tbtip]").forEach(b=>b.setAttribute("aria-pressed", String(t ? Math.abs(+b.dataset.tbtip - pct) < 0.05 : b.dataset.tbtip==="0"))); }
   $("tb-search").addEventListener("input", renderTabGrid);
@@ -4170,10 +4185,11 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     const s = sales.find(x=>x.id===docSaleId); if(!s) return;
     if(tbRound.length && !confirm("The round you're building hasn't been added to the tab. Close without it?")) return;
     if(!(s.items||[]).length){ toast("Nothing on this tab yet."); return; }
+    if(salePendDisc(s)){ toast("A discount is waiting for a supervisor's approval — approve or cancel it before closing the tab."); $("sDiscPend").scrollIntoView({behavior:"smooth", block:"center"}); return; }
     const tip = tbTipVal(), due = Number(s.total) + tip;
     if(!confirm(`Close ${s.client_name}'s tab (${s.sale_no})?\n\nBill P ${qm(s.total)}${tip?`\nTip P ${qm(tip)}\nTotal P ${qm(due)}`:""}${how==="inv"?"\n\nAn invoice will be issued for them to pay later.":"\n\nYou'll record the payment next."}`)) return;
     const u = await sb.from("sales").update({tip, tab_status:"closed", tab_closed_at:new Date().toISOString()}).eq("id", s.id);
-    if(u.error){ toast("Couldn't close: "+u.error.message); return; }
+    if(u.error){ toast(discMsg(u.error) || "Couldn't close: "+u.error.message); return; }
     tbRound = []; tbSaveDraft();
     if(how==="inv"){ const ir = await rpcRetry("issue_sale_invoice", {p_sale:s.id, p_due:null}); toast(ir.error ? "Tab closed, but the invoice failed: "+(ir.error.message||ir.error)+" — tap Issue invoice to try again." : `Tab closed · invoice ${ir.data} issued for P ${qm(due)}${tip?` (incl. P ${qm(tip)} tip)`:""}`); }
     else toast("Tab closed · record the payment below");
@@ -4198,6 +4214,60 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     const t = pct ? Math.round(Number(s.total)*pct)/100 : 0; $("tip-amt").value = t || ""; saveTip(t); });
   $("sTipForm").addEventListener("submit", e=>{ e.preventDefault(); saveTip($("tip-amt").value); });
   $("sdocRounds").addEventListener("change", ()=>{ if(docSaleId) showSale(docSaleId, true); });
+  // ---- discounts on bar tabs and walk-in sales: up to 20% straight away, above that a supervisor approves ----
+  function renderSaleDisc(s, bal){
+    const pend = salePendDisc(s), has = Number(s.discount_amount) > 0;
+    $("sDiscForm").hidden = !(Number(s.subtotal) > 0) || (!has && !pend && bal <= 0.005 && s.tab_status!=="open");
+    if(!$("sDiscForm").contains(document.activeElement)){
+      $("sd-type").value = has ? (s.discount_type||"percent") : "percent"; $("sd-val").value = has ? Number(s.discount_value) : ""; }
+    $("sd-remove").hidden = !has;
+    sdNote(s);
+    $("sDiscPend").hidden = !pend;
+    if(pend){
+      const d = discCalc(Number(s.subtotal), s.discount_req_type, Number(s.discount_req_value));
+      const what = s.discount_req_type==="percent" ? `${Math.round(Number(s.discount_req_value)*100)/100}%` : `P ${qm(s.discount_req_value)} (${fmtPct(d.pct)})`;
+      $("sDiscPendTxt").innerHTML = `<b>Discount awaiting approval:</b> ${esc(what)} off — about P ${qm(d.amount)}${s.discount_req_by?` · asked by ${esc(s.discount_req_by)}`:""}${s.discount_req_at?` ${esc(tbTime(s.discount_req_at, true))}`:""}. ${isAdmin ? "Approve it to apply it to the bill." : `Discounts above ${DISC_LIMIT}% need a supervisor. Until then the tab can't be closed, invoiced or paid.`}`;
+      $("sDiscApprove").hidden = !isAdmin; $("sDiscCancel").textContent = isAdmin ? "Decline" : "Cancel request";
+    }
+  }
+  function sdNote(s){
+    s = s || sales.find(x=>x.id===docSaleId); if(!s) return;
+    const typed = $("sd-val").value !== "", d = discCalc(Number(s.subtotal), $("sd-type").value, Number($("sd-val").value||0));
+    const cur = Number(s.discount_amount) ? `Current: ${discLabel(s)} off (− P ${qm(s.discount_amount)})${s.discount_by?` by ${s.discount_by}`:""}${s.discount_approved_by?` · approved by ${s.discount_approved_by}`:""}` : "No discount";
+    $("sd-note").innerHTML = typed && d.amount ? `${esc(cur)} · this would be <b>− P ${qm(d.amount)}</b> (${fmtPct(d.pct)})${d.pct > DISC_LIMIT + 0.001 && !isAdmin ? ` — <span style="color:var(--amber)">above ${DISC_LIMIT}%, goes to a supervisor for approval</span>` : ""}` : esc(cur) + ` · staff can give up to ${DISC_LIMIT}%`;
+  }
+  $("sd-type").addEventListener("change", ()=>sdNote()); $("sd-val").addEventListener("input", ()=>sdNote());
+  async function applySaleDisc(type, val){
+    const s = sales.find(x=>x.id===docSaleId); if(!s) return;
+    val = Math.max(0, Math.round(Number(val||0)*100)/100);
+    if(type==="percent" && val > 100){ toast("A percentage can't be more than 100%."); return; }
+    const d = discCalc(Number(s.subtotal), type, val);
+    let r, msg;
+    $("sd-save").disabled = true;
+    if(d.pct > DISC_LIMIT + 0.001 && !isAdmin){
+      if(!confirm(`A discount of ${fmtPct(d.pct)} (P ${qm(d.amount)}) is above ${DISC_LIMIT}%.\n\nIt will be sent to a supervisor for approval. Until it's approved (or cancelled) this ${s.is_tab?"tab":"sale"} can't be closed, invoiced or paid.`)){ $("sd-save").disabled = false; return; }
+      r = await sb.from("sales").update({discount_req_type:type, discount_req_value:val, discount_req_pct:Math.round(d.pct*100)/100}).eq("id", s.id);
+      msg = `Discount of ${fmtPct(d.pct)} sent to a supervisor for approval`;
+    } else {
+      r = await sb.from("sales").update({discount_type:type, discount_value:val, discount_req_value:null}).eq("id", s.id);
+      msg = val ? `Discount applied: − P ${qm(d.amount)} (${fmtPct(d.pct)})` : "Discount removed";
+    }
+    $("sd-save").disabled = false;
+    if(r.error){ toast(discMsg(r.error) || "Couldn't save the discount: "+r.error.message); return; }
+    $("sd-val").blur(); toast(msg); await loadAll(); showSale(s.id, true);
+  }
+  $("sDiscForm").addEventListener("submit", e=>{ e.preventDefault(); applySaleDisc($("sd-type").value, $("sd-val").value); });
+  $("sd-remove").onclick = ()=>{ if(confirm("Remove the discount from this bill?")) applySaleDisc("amount", 0); };
+  $("sDiscApprove").onclick = async ()=>{ const s = sales.find(x=>x.id===docSaleId); if(!s) return;
+    const r = await sb.rpc("approve_sale_discount", {p_sale:s.id});
+    if(r.error){ toast("Couldn't approve: "+r.error.message); return; }
+    toast(`Discount on ${s.sale_no} approved · new bill P ${qm(r.data?.total ?? 0)}`); await loadAll(); showSale(s.id, true); };
+  $("sDiscCancel").onclick = async ()=>{ const s = sales.find(x=>x.id===docSaleId); if(!s) return;
+    if(!confirm(isAdmin ? "Decline this discount request? The bill stays as it is." : "Cancel this discount request?")) return;
+    const r = await sb.from("sales").update({discount_req_value:null}).eq("id", s.id);
+    if(r.error){ toast("Couldn't update: "+r.error.message); return; }
+    toast(isAdmin ? "Discount request declined" : "Discount request cancelled"); await loadAll(); showSale(s.id, true); };
+
   // ---- sale document (sales slip, or invoice when issued) ----
   function showSale(id, quiet){
     const s = sales.find(x=>x.id===id); if(!s) return;
@@ -4206,7 +4276,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     const paid = salePaid(s), bal = saleBal(s), fd = d => d ? d.replace(/-/g,"/") : "";
     const pays = payments.filter(p=>p.sale_id===s.id).sort((a,b)=>a.paid_on.localeCompare(b.paid_on));
     const isOpen = s.tab_status==="open";
-    $("sdocInvoice").hidden = isOpen || !!s.invoice_no || bal <= 0.005;
+    $("sdocInvoice").hidden = isOpen || !!s.invoice_no || bal <= 0.005 || salePendDisc(s);
     $("tabBox").hidden = !isOpen; if(isOpen){ if(tbSale!==s.id){ tbSale = s.id; tbRound = tbLoadDraft(s.id); $("tb-search").value = ""; if(tbRound.length) setTimeout(()=>toast("Unsaved drinks from earlier are back in “This round” — tap Add to tab or Save tab."), 50); } renderTabBox(s); }
     $("sdocRoundsWrap").hidden = !SHOW_SERVED_TIMES || !(s.rounds||[]).length;
     $("sdocReopen").hidden = !(s.is_tab && s.tab_status==="closed");
@@ -4218,7 +4288,9 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     if(document.activeElement !== $("tip-amt")) $("tip-amt").value = saleTip(s) || "";
     $("tip-note").textContent = saleTip(s) ? `Tip P ${qm(saleTip(s))} · total with tip P ${qm(saleDue(s))}` : `Bill P ${qm(s.total)}`;
     $("sp-note").textContent = `Paid P ${qm(paid)} · to pay P ${qm(Math.max(0,bal))}`;
-    $("sPayForm").hidden = isOpen || bal <= 0.005;
+    const pend = salePendDisc(s);
+    $("sPayForm").hidden = isOpen || bal <= 0.005 || pend;
+    renderSaleDisc(s, bal);
     $("sPayList").innerHTML = pays.map(p=>`<div class="pr"><span>${nice(p.paid_on,{day:"numeric",month:"short",year:"numeric"})}</span><span>${esc(p.method||"Payment")}${p.reference?` · ${esc(p.reference)}`:""}</span><span class="a">${Number(p.amount)<0?"−":""}P ${qm(Math.abs(Number(p.amount)))}</span>${p.receipt_no?`<button type="button" data-sreceipt="${esc(p.id)}">Receipt</button>`:""}<button type="button" class="ghost" data-srmpay="${esc(p.id)}" aria-label="Remove payment">✕</button></div>`).join("");
     const title = s.invoice_no ? `INVOICE NO: ${esc(s.invoice_no)}` : isOpen ? `OPEN TAB: ${esc(s.sale_no)}` : `SALE NO: ${esc(s.sale_no)}`;
     const rounds = (s.rounds||[]), showRounds = SHOW_SERVED_TIMES && rounds.length && $("sdocRounds").checked;
@@ -4235,7 +4307,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
       ${s.is_tab ? `<p style="margin:0 0 8px;font-size:12px"><b>Bar tab</b>${SHOW_SERVED_TIMES && s.tab_opened_at ? ` · opened ${esc(tbTime(s.tab_opened_at, true))}${s.tab_closed_at?` · closed ${esc(tbTime(s.tab_closed_at, true))}`:" · still open"}` : (s.tab_status==="open" ? " · still open" : "")}</p>` : ""}
       ${docLines(s.items||[])}${roundsHtml}
       <div class="bottom">${DOC_BANK}
-        <div class="sums"><div><span>SUBTOTAL</span><span>${qm(s.subtotal)}</span></div><div><span>VAT${Number(s.vat_rate)?` (${Number(s.vat_rate)}%)`:""}</span><span>${qm(s.vat_amount)}</span></div>
+        <div class="sums"><div><span>SUBTOTAL</span><span>${qm(s.subtotal)}</span></div>${Number(s.discount_amount)?`<div><span>LESS: DISCOUNT (${discLabel(s)})</span><span>-${qm(s.discount_amount)}</span></div>`:""}<div><span>VAT${Number(s.vat_rate)?` (${Number(s.vat_rate)}%)`:""}</span><span>${qm(s.vat_amount)}</span></div>
           <div class="tot"><span>TOTAL</span><span>P${qm(s.total)}</span></div>
           ${saleTip(s) ? `<div style="padding:6px 9px 0"><span>TIP / GRATUITY</span><span>${qm(saleTip(s))}</span></div><div style="padding:6px 9px 0;font-weight:700"><span>TOTAL WITH TIP</span><span>P${qm(saleDue(s))}</span></div>` : ""}
           ${s.invoice_no ? "" : `<div style="padding:6px 9px 0"><span>PAID</span><span>${qm(paid)}</span></div><div class="bal"><span>BALANCE</span><span>P${qm(Math.max(0,bal))}</span></div>`}</div></div>
@@ -4253,7 +4325,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     savePdf($("saledoc"), `${fileSafe(s.invoice_no||s.sale_no)} - ${fileSafe(s.client_name)}.pdf`, e.currentTarget); };
   $("sdocInvoice").onclick = async ()=>{ const s = sales.find(x=>x.id===docSaleId); if(!s) return;
     const r = await sb.rpc("issue_sale_invoice", {p_sale:s.id, p_due:null});
-    toast(r.error ? "Couldn't issue invoice: "+r.error.message : `Invoice ${r.data} issued for ${s.sale_no}`); if(!r.error){ await loadAll(); showSale(s.id, true); } };
+    toast(r.error ? (discMsg(r.error) || "Couldn't issue invoice: "+r.error.message) : `Invoice ${r.data} issued for ${s.sale_no}`); if(!r.error){ await loadAll(); showSale(s.id, true); } };
 
   // ---- client statement across several sales / tabs ----
   let acctKey = null, acctSel = new Set(), acctFrom = null;
@@ -4351,7 +4423,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     $("sp-save").disabled = true;
     const r = await sb.from("payments").insert({sale_id:s.id, paid_on:$("sp-date").value||todayISO(), amount:amt, method:$("sp-method").value, reference:$("sp-ref").value.trim()||null}).select().single();
     $("sp-save").disabled = false;
-    if(r.error){ toast("Couldn't save: "+r.error.message); return; }
+    if(r.error){ toast(discMsg(r.error) || "Couldn't save: "+r.error.message); return; }
     toast(`Payment of P ${qm(amt)} recorded${r.data.receipt_no?` · receipt ${r.data.receipt_no}`:""}`); await loadAll();
     if(r.data.receipt_no) showReceipt(r.data.id); else showSale(s.id, true);
   });
