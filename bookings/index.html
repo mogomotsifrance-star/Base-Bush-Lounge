@@ -1396,7 +1396,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
         <button type="button" class="printbtn" id="sdPrint2">Print</button>
         <button type="button" class="primary" id="sdPrint">Download statement (PDF)</button>
       </div>
-      <div class="docwrap"><div class="qdoc" id="sdoc"></div></div>
+      <div class="docwrap"><label class="check" id="sdAmendWrap" hidden style="margin:0 0 8px"><input type="checkbox" id="sdAmend"> Show amended-invoice lines (each revision) on this statement</label><div class="qdoc" id="sdoc"></div></div>
     </div>
 
     <!-- Client statement across several walk-in sales / bar tabs -->
@@ -4436,6 +4436,10 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
   });
 
   // ---- statement of account (deposit paid, balance outstanding) ----
+  $("sdAmend").addEventListener("change", async ()=>{ const i = invoices.find(x=>x.id===docInvId); if(!i) return;
+    const r = await sb.rpc("set_stmt_single", {p_invoice_no:i.invoice_no, p_on:!$("sdAmend").checked});
+    if(r.error){ toast("Couldn't save: "+r.error.message); return; }
+    invoices.filter(x=>x.invoice_no===i.invoice_no).forEach(x=>x.stmt_single = !$("sdAmend").checked); showStatement(i.id, true); });
   function showStatement(id, quiet){
     const i = invoices.find(x=>x.id===id); if(!i) return;
     docInvId = id;
@@ -4444,7 +4448,11 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     const fd = d => d ? d.replace(/-/g,"/") : "";
     const rows = [];
     let prevTotal = 0;
-    invoices.filter(x=>x.invoice_no===i.invoice_no && x.revision<=i.revision).sort((a,b)=>a.revision-b.revision).forEach(r=>{
+    // "single" statements show the invoice once at its latest total, without the amended-invoice lines
+    const single = i.revision>1 && invoices.some(x=>x.invoice_no===i.invoice_no && x.stmt_single);
+    $("sdAmendWrap").hidden = !(i.revision>1); $("sdAmend").checked = !single;
+    if(single) rows.push({d:invoices.filter(x=>x.invoice_no===i.invoice_no).reduce((m,x)=>x.revision===1?x.invoice_date:m, i.invoice_date), k:-1, t:`Invoice ${i.invoice_no}${q.event_name?` · ${q.event_name}`:""}`, ch:Number(i.total), cr:0});
+    else invoices.filter(x=>x.invoice_no===i.invoice_no && x.revision<=i.revision).sort((a,b)=>a.revision-b.revision).forEach(r=>{
       const diff = Math.round((Number(r.total)-prevTotal)*100)/100; prevTotal = Number(r.total);
       const label = r.revision===1 ? `Invoice ${r.invoice_no}${q.event_name?` · ${q.event_name}`:""}` : `Amended invoice ${r.invoice_no} rev ${r.revision}${r.amendment_note?` · ${r.amendment_note}`:""}`;
       if(diff) rows.push({d:r.invoice_date, k:r.revision===1?-1:0, t:label, ch: diff>0?diff:0, cr: diff<0?-diff:0});
@@ -4462,7 +4470,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     $("sdoc").innerHTML = `
       <div class="qtop"><img src="logo.png" alt="Base Bush Lounge">
         <div class="qno"><h2>STATEMENT OF ACCOUNT</h2>
-          <div><b>INVOICE: ${esc(i.invoice_no)}${i.revision>1?` (rev ${i.revision})`:""}</b></div><div><b>QUOTE REF: ${esc(q.quote_no||"")}</b></div>
+          <div><b>INVOICE: ${esc(i.invoice_no)}${i.revision>1 && !single?` (rev ${i.revision})`:""}</b></div><div><b>QUOTE REF: ${esc(q.quote_no||"")}</b></div>
           ${q.client_ref?`<div><b>CLIENT REF: ${esc(q.client_ref)}</b></div>`:""}
           <div>STATEMENT DATE: ${fd(todayISO())}</div>${i.due_date?`<div>BALANCE DUE BY: ${fd(i.due_date)}</div>`:""}</div></div>
       ${docParties(c)}
