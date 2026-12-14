@@ -1402,6 +1402,8 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
           <p class="meta" style="margin:0 0 6px"><b>Include on this statement</b></p>
           <div id="adPick" style="display:grid;gap:6px"></div>
           <label class="check" style="margin-top:8px"><input type="checkbox" id="adDetail"> Show the drinks on each tab</label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px"><span class="meta">Payment due date for the ticked invoices</span>
+            <input type="date" id="adDue" style="width:auto"><button type="button" class="ghost" id="adDueToday">Today</button><button type="button" id="adDueSave">Save due date</button></div>
         </section>
         <div class="qdoc" id="adoc"></div>
       </div>
@@ -4284,6 +4286,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     });
     const charged = rows.reduce((a,r)=>a+r.ch,0), credited = rows.reduce((a,r)=>a+r.cr,0), bal = Math.round((charged-credited)*100)/100;
     const dues = chosen.map(x=>x.due_date).filter(Boolean).sort(), due = dues[0] || null;
+    if(document.activeElement !== $("adDue")) $("adDue").value = due || todayISO();
     const refs = chosen.map(x=>x.invoice_no||x.sale_no);
     $("adoc").innerHTML = !chosen.length ? `<div class="empty">Tick at least one tab or sale above.</div>` : `
       <div class="qtop"><img src="logo.png" alt="Base Bush Lounge">
@@ -4305,6 +4308,13 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
   }
   $("adPick").addEventListener("change", e=>{ const b = e.target.closest("[data-adsel]"); if(!b) return; if(b.checked) acctSel.add(b.dataset.adsel); else acctSel.delete(b.dataset.adsel); renderAcct(); });
   $("adDetail").addEventListener("change", renderAcct);
+  $("adDueToday").onclick = ()=>{ $("adDue").value = todayISO(); $("adDueSave").click(); };
+  $("adDueSave").onclick = async ()=>{
+    const d = $("adDue").value, ids = [...acctSel]; if(!d || !ids.length){ toast("Pick a date and tick at least one invoice."); return; }
+    const r = await sb.from("sales").update({due_date:d}).in("id", ids);
+    if(r.error){ toast("Couldn't save: "+r.error.message); return; }
+    toast(`Due date set to ${nice(d,{day:"numeric",month:"short",year:"numeric"})} on ${ids.length} invoice${ids.length===1?"":"s"}`); await loadAll(); renderAcct();
+  };
   $("sdocAcct").onclick = ()=>openAcct(docSaleId);
   $("adBack").onclick = ()=>{ $("aDocView").hidden = true; if(acctFrom && sales.some(x=>x.id===acctFrom)) showSale(acctFrom); else showIList(); };
   $("adPrint2").onclick = ()=>window.print();
