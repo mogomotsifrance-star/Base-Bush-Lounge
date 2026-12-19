@@ -175,6 +175,17 @@ legend{font-size:11px;text-transform:uppercase;letter-spacing:.09em;color:var(--
 .staffrow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
 .staffrow span{overflow-wrap:anywhere}
 .addstaff{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;margin-top:10px}
+.pinin{-webkit-text-security:disc;letter-spacing:.2em}
+.pinform{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;margin-top:8px}
+@media (max-width:420px){.pinform{grid-template-columns:1fr 1fr}.pinform button{grid-column:1/-1}}
+.ctlsum{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 12px}
+.ctlsum .c{border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-width:130px}
+.ctlsum .c b{display:block;font-size:1.05rem}
+.ctlrow{display:grid;grid-template-columns:110px minmax(0,1fr) auto;gap:4px 12px;padding:10px 0;border-top:1px solid var(--line);font-size:.9rem}
+.ctlrow .w{color:var(--muted);font-size:.8rem}
+.ctlrow .a{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ctlrow .k{font-weight:600}
+@media (max-width:560px){.ctlrow{grid-template-columns:minmax(0,1fr) auto}.ctlrow .w{grid-column:1/-1}}
 @media (max-width:420px){.addstaff{grid-template-columns:1fr 1fr}.addstaff input{grid-column:1/-1}}
 /* ---- shell: nav + views ---- */
 .nav{display:flex;align-items:center;gap:12px 18px;flex-wrap:wrap;justify-content:space-between;padding-bottom:12px;border-bottom:1px solid var(--line)}
@@ -763,6 +774,15 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
           <select id="s-role" aria-label="Role"><option value="staff">Staff</option><option value="admin">Supervisor</option></select>
           <button type="submit" class="primary">Add</button>
         </form>
+        <div class="vsec" style="margin-top:16px">
+          <h4>Your manager PIN</h4>
+          <p class="hint" id="pinHint" style="margin:0">Staff need a supervisor's PIN to remove drinks from a tab, reopen a tab, lower a saved bill, remove a payment or approve a big discount. You type it on their phone or tablet.</p>
+          <form class="pinform" id="pinForm" novalidate>
+            <input id="pin-new" class="pinin" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="New PIN (4–8 digits)" aria-label="New PIN">
+            <input id="pin-new2" class="pinin" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="Type it again" aria-label="Type the PIN again">
+            <button type="submit" class="primary" id="pin-save">Save PIN</button>
+          </form>
+        </div>
       </section>
       <section class="panel" id="airbnbPanel" hidden>
         <p class="eyebrow">Supervisor only</p>
@@ -1298,7 +1318,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
           <details class="tblog" id="tbOnWrap" open><summary id="tbOnSum">On this tab</summary><div id="tbOn"></div></details>
           <details class="tblog" id="tbLogWrap"><summary id="tbLogSum">Rounds</summary><div id="tbLog"></div></details>
         </section>
-        <div class="approvebar" id="sDiscPend" hidden><span id="sDiscPendTxt"></span><span style="flex:1"></span><button type="button" class="primary" id="sDiscApprove" hidden>Approve discount</button><button type="button" class="ghost" id="sDiscCancel">Cancel request</button></div>
+        <div class="approvebar" id="sDiscPend" hidden><span id="sDiscPendTxt"></span><span style="flex:1"></span><button type="button" class="primary" id="sDiscApprove" hidden>Approve discount</button><button type="button" id="sDiscPin" hidden>Supervisor here? Approve with PIN</button><button type="button" class="ghost" id="sDiscCancel">Cancel request</button></div>
         <form class="paybox discbox" id="sDiscForm" novalidate hidden>
           <span class="meta"><b>Discount</b></span>
           <select id="sd-type" aria-label="Discount type"><option value="percent">% (percent)</option><option value="amount">P (amount)</option></select>
@@ -1569,6 +1589,12 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
       <div class="bcards" id="rJobCards"></div>
       <p class="hint" id="rJobsHint" style="margin:8px 0 0"></p>
     </section>
+    <section class="panel list-panel" id="ctlPanel">
+      <div class="list-head"><div><p class="eyebrow">Supervisor controls</p><h3>Voids, reopened tabs, removed payments and discounts</h3></div></div>
+      <div class="ctlsum" id="ctlSum"></div>
+      <div id="ctlList"></div>
+      <p class="hint" style="margin:8px 0 0">Every drink removed from a tab, reopened tab, lowered bill, removed payment and deleted sale is recorded here with who asked, who approved and why. Discounts come from the bills themselves.</p>
+    </section>
     <section class="panel noprint" id="ohPanel">
       <div class="list-head"><div><p class="eyebrow">Supervisors only</p><h3>Monthly overheads</h3></div>
         <div class="rnav"><button type="button" id="ohPrev" aria-label="Previous month">‹</button><input type="month" id="ohMonth" aria-label="Month" style="width:auto"><button type="button" id="ohNext" aria-label="Next month">›</button></div></div>
@@ -1592,6 +1618,18 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
       <div class="agenda" id="dayDlgList"></div>
       <div class="actions"><button type="button" class="primary" id="dayDlgBook">Book this date</button><span class="spacer"></span><button type="button" id="dayDlgClose2">Close</button></div>
     </div>
+  </div>
+</div>
+<div class="dayback" id="apBack" hidden>
+  <div class="daydlg" role="dialog" aria-modal="true" aria-labelledby="apTitle">
+    <div class="dh"><div><p class="eyebrow">Supervisor approval</p><h3 id="apTitle">Approve</h3></div><button type="button" class="ghost x" id="apClose" aria-label="Close">✕</button></div>
+    <form class="db" id="apForm" novalidate>
+      <p id="apWhat" style="margin:0"></p>
+      <label>Reason<input id="apReason" autocomplete="off" maxlength="200" placeholder="e.g. rang up the wrong drink"></label>
+      <label id="apPinWrap">Supervisor PIN<input id="apPin" class="pinin" inputmode="numeric" maxlength="8" autocomplete="off" aria-describedby="apHint"></label>
+      <p class="hint" id="apHint" style="margin:0"></p>
+      <div class="actions"><button type="submit" class="primary" id="apOk">Approve</button><span class="spacer"></span><button type="button" id="apCancel">Cancel</button></div>
+    </form>
   </div>
 </div>
 <div class="toast" id="toast" hidden></div>
@@ -1689,6 +1727,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     if(!$("sDocView").hidden && docInvId) showStatement(docInvId, true);
     if(!$("saleDocView").hidden && docSaleId) showSale(docSaleId, true);
     if(!$("aDocView").hidden && acctFrom) renderAcct();
+    if(isAdmin) loadControlLog();
   }
   let reloadT; const scheduleReload = ()=>{ clearTimeout(reloadT); reloadT = setTimeout(loadAll, 300); };
   // ---- Airbnb sync (supervisors) ----
@@ -2279,6 +2318,74 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     const dots = pts.map((p,i)=>`<circle cx="${L+cw*i+cw/2}" cy="${y(p.s.net)}" r="4" fill="var(--plum)" stroke="var(--surface)" stroke-width="2" pointer-events="none"/>`).join("");
     return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Revenue, costs and net profit for the last ${n} periods">${g}${groups}<polyline points="${line}" fill="none" stroke="var(--plum)" stroke-width="2.5" pointer-events="none"/>${dots}</svg>`;
   }
+  // ---- supervisor controls: PIN approvals and the control log ----
+  let pinStatus = {mine:false, any:false}, controlLog = [];
+  function ctlMsg(m){ const k = String(m||"").match(/(APPROVAL_NEEDED|PIN_WRONG|PIN_LOCKED|REASON_NEEDED|PIN_FORMAT|PIN_TAKEN): ?([^\n]*)/); return k ? k[2] : ""; }
+  async function loadPinStatus(){ const r = await sb.rpc("manager_pin_status"); if(!r.error && r.data) pinStatus = r.data;
+    if(isAdmin) $("pinHint").innerHTML = (pinStatus.mine ? "<b>Your PIN is set.</b> " : "<b>You haven't set a PIN yet.</b> ") + "Staff need a supervisor's PIN to remove drinks from a tab, reopen a tab, lower a saved bill, remove a payment or approve a discount above 20%. You type it on their phone or tablet; don't share it."; }
+  async function loadControlLog(){ if(!isAdmin) return;
+    const r = await sb.from("control_log").select("*").not("used_at","is",null).order("used_at",{ascending:false}).limit(2000);
+    if(!r.error){ controlLog = r.data||[]; if(!$("reportsView").hidden) renderReports(); } }
+  const CTL = {void:"Removed from tab", edit_down:"Bill lowered", reopen:"Tab reopened", remove_payment:"Payment removed", refund:"Refund", delete_sale:"Sale deleted", discount:"Discount"};
+  function askApproval(action, target, what){
+    return new Promise(resolve=>{
+      $("apTitle").textContent = {void:"Remove from the tab", reopen:"Reopen the tab", edit_down:"Lower this bill", remove_payment:"Remove a payment", discount:"Approve the discount"}[action] || "Approve";
+      $("apWhat").innerHTML = what; $("apReason").value = ""; $("apPin").value = "";
+      $("apPinWrap").hidden = isAdmin;
+      $("apReason").placeholder = {void:"e.g. rang up the wrong drink", reopen:"e.g. client ordered more", edit_down:"e.g. client sent a dish back", remove_payment:"e.g. captured twice", discount:"e.g. regular client"}[action] || "";
+      $("apHint").textContent = isAdmin ? "You're a supervisor, so this is approved in your name. The reason is optional and shows in Reports." :
+        pinStatus.any ? "A supervisor types their PIN to approve. Who asked, who approved and the reason are recorded in Reports." :
+        "No supervisor has set a PIN yet. Ask the supervisor to set one on the Home page, or to do this on their own phone.";
+      $("apOk").textContent = isAdmin ? "Confirm" : "Approve"; $("apOk").disabled = false;
+      $("apBack").hidden = false; setTimeout(()=>$("apReason").focus(), 60);
+      const done = v=>{ $("apBack").hidden = true; $("apForm").onsubmit = null; document.removeEventListener("keydown", esc_); resolve(v); };
+      const esc_ = e=>{ if(e.key==="Escape") done(null); }; document.addEventListener("keydown", esc_);
+      $("apCancel").onclick = $("apClose").onclick = ()=>done(null);
+      $("apForm").onsubmit = async e=>{ e.preventDefault();
+        const reason = $("apReason").value.trim(), pin = $("apPin").value.trim();
+        if(!isAdmin && reason.length < 3){ toast("Give a short reason."); $("apReason").focus(); return; }
+        if(!isAdmin && !/^\d{4,8}$/.test(pin)){ toast("The supervisor types their PIN (4–8 digits)."); $("apPin").focus(); return; }
+        $("apOk").disabled = true;
+        const r = await sb.rpc("request_approval", {p_action:action, p_target:target, p_reason:reason||null, p_pin:isAdmin?null:pin});
+        $("apOk").disabled = false;
+        if(r.error){ const m = String(r.error.message||""); toast(ctlMsg(m) || (isNetErr(m) ? "No connection right now — try again in a moment." : "Couldn't approve: "+m));
+          if(/PIN_WRONG/.test(m)){ $("apPin").value = ""; $("apPin").focus(); } return; }
+        done(r.data);
+      };
+    });
+  }
+  $("apReason").addEventListener("keydown", e=>{ if(e.key==="Enter" && !isAdmin){ e.preventDefault(); $("apPin").focus(); } });
+  $("pinForm").addEventListener("submit", async e=>{ e.preventDefault();
+    const a = $("pin-new").value.trim(), b = $("pin-new2").value.trim();
+    if(!/^\d{4,8}$/.test(a)){ toast("The PIN must be 4 to 8 digits."); $("pin-new").focus(); return; }
+    if(a!==b){ toast("The two PINs don't match."); $("pin-new2").value = ""; $("pin-new2").focus(); return; }
+    if(/^(\d)\1+$/.test(a) || "0123456789".includes(a) || "9876543210".includes(a)){ toast("Pick a PIN that's harder to guess than "+a+"."); return; }
+    $("pin-save").disabled = true; const r = await sb.rpc("set_manager_pin", {p_pin:a}); $("pin-save").disabled = false;
+    if(r.error){ toast(ctlMsg(r.error.message) || "Couldn't save: "+r.error.message); return; }
+    $("pin-new").value = ""; $("pin-new2").value = ""; toast("Manager PIN saved"); loadPinStatus(); });
+  function renderControls(start, end){
+    const inP = c=>{ const d = (c.used_at||c.created_at||"").slice(0,10); return d>=start && d<=end; };
+    const rows = controlLog.filter(inP).map(c=>({at:c.used_at, kind:c.action, sale:c.sale_no, client:c.client_name, amt:Math.abs(Number(c.amount||0)), by:c.requested_by, ok:c.approved_by, reason:c.reason, detail:c.detail}));
+    sales.filter(x=>Number(x.discount_amount||0)>0.005 && x.sale_date>=start && x.sale_date<=end).forEach(x=>rows.push({at:x.discount_approved_at||x.sale_date, kind:"discount", sale:x.sale_no, client:x.client_name, amt:Number(x.discount_amount), by:x.discount_by, ok:x.discount_approved_by, detail:{type:x.discount_type, value:x.discount_value}}));
+    rows.sort((a,b)=>String(b.at).localeCompare(String(a.at)));
+    const sum = {}; rows.forEach(r=>{ const t = sum[r.kind] ||= {n:0, amt:0}; t.n++; t.amt += r.amt; });
+    const order = ["void","edit_down","reopen","remove_payment","refund","delete_sale","discount"];
+    $("ctlSum").innerHTML = rows.length ? order.filter(k=>sum[k]).map(k=>`<div class="c"><span class="meta">${CTL[k]}</span><b>${k==="reopen"?sum[k].n:"P "+qm(sum[k].amt)}</b><span class="meta">${k==="reopen"?"tab"+(sum[k].n===1?"":"s"):sum[k].n+" time"+(sum[k].n===1?"":"s")}</span></div>`).join("")
+      + (()=>{ const by = {}; rows.filter(r=>r.kind!=="discount" && r.kind!=="reopen").forEach(r=>{ const k = r.by||"—"; (by[k] ||= {n:0,amt:0}); by[k].n++; by[k].amt += r.amt; });
+          const ks = Object.keys(by).sort((a,b)=>by[b].amt-by[a].amt); return ks.length ? `<div class="c" style="flex:1 1 220px"><span class="meta">Voids and removals by who asked</span>${ks.map(k=>`<div>${esc(k)} · ${by[k].n} · <b style="display:inline">P ${qm(by[k].amt)}</b></div>`).join("")}</div>` : ""; })()
+      : "";
+    const det = r=>{ const d = r.detail||{};
+      if(r.kind==="discount") return d.type==="percent" ? `${fmtPct(Number(d.value))} off` : "";
+      if(Array.isArray(d.removed) && d.removed.length) return d.removed.map(i=>`${Number(i.qty)} × ${esc(i.description)}`).join(", ");
+      if(r.kind==="remove_payment") return [d.method, d.receipt_no, d.paid_on && nice(d.paid_on,{day:"numeric",month:"short"})].filter(Boolean).map(esc).join(" · ");
+      if(r.kind==="delete_sale") return d.invoice_no ? "with invoice "+esc(d.invoice_no) : "";
+      if(r.kind==="reopen") return d.total!=null ? `closed at P ${qm(d.total)}` : "";
+      return ""; };
+    $("ctlList").innerHTML = rows.length ? rows.map(r=>`<div class="ctlrow"><span class="w">${esc(r.at && r.at.length>10 ? tbTime(r.at, true) : nice(String(r.at).slice(0,10),{day:"numeric",month:"short"}))}</span>
+      <span><span class="k">${CTL[r.kind]||esc(r.kind)}</span> · ${esc(r.sale||"")} ${esc(r.client||"")}${det(r)?`<br><span class="meta">${det(r)}</span>`:""}<br><span class="meta">${r.by?`${r.kind==="discount"?"Given by":"Asked by"} ${esc(r.by)}`:""}${r.ok && r.ok!==r.by?` · approved by ${esc(r.ok)}`:""}${r.reason?` · “${esc(r.reason)}”`:""}</span></span>
+      <span class="a">${r.kind==="reopen"?"":"P "+qm(r.amt)}</span></div>`).join("") : `<div class="empty">Nothing removed, reopened, refunded or discounted in this period.</div>`;
+  }
+
   function renderReports(){
     if(!isAdmin) return;
     const now = new Date(), mr = periodRange("month", now), ms = summarise(mr.start, mr.end);
@@ -2338,6 +2445,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
       : `<div class="empty">No confirmed events in this period.</div>`;
     const missing = s.jobs.filter(j=>!j.hasCosts).length;
     $("rJobsHint").textContent = (missing ? `${missing} job${missing===1?" has":"s have"} no costs captured, so ${missing===1?"its":"their"} profit is overstated. Open the booking and add its costs. ` : "") + "Click a job to open the booking.";
+    renderControls(r.start, r.end);
     renderOverheads();
   }
   $("rtabs").addEventListener("click", e=>{ const t = e.target.closest("[data-rp]"); if(!t) return; rPeriod = t.dataset.rp; renderReports(); });
@@ -3699,9 +3807,9 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     const rc = e.target.closest("[data-receipt]"); if(rc){ showReceipt(rc.dataset.receipt); return; }
     const x = e.target.closest("[data-rmpay]"); if(!x) return;
     const p = payments.find(y=>y.id===x.dataset.rmpay); if(!p) return;
-    if(!confirm(`Remove the ${pula(Math.abs(Number(p.amount)))} payment of ${nice(p.paid_on,{day:"numeric",month:"short",year:"numeric"})}?`)) return;
-    const r = await sb.from("payments").delete().eq("id", p.id);
-    toast(r.error ? "Couldn't remove: "+r.error.message : "Payment removed"); if(!r.error){ await loadAll(); if(docInvId) showInvoice(docInvId, true); }
+    const tok = await askApproval("remove_payment", p.id, `Remove the <b>${pula(Math.abs(Number(p.amount)))}</b> payment of ${nice(p.paid_on,{day:"numeric",month:"short",year:"numeric"})}${p.receipt_no?` (receipt ${esc(p.receipt_no)})`:""}.`); if(!tok) return;
+    const r = await sb.rpc("remove_payment", {p_payment:p.id, p_approval:tok});
+    toast(r.error ? ctlMsg(r.error.message) || "Couldn't remove: "+r.error.message : "Payment removed"); if(!r.error){ await loadAll(); if(docInvId) showInvoice(docInvId, true); }
   });
 
   // ---- receipt for one payment ----
@@ -3917,6 +4025,12 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     if(!name){ toast(sMode==="existing" ? "Pick one of our clients, or tap “+ New client”." : "Add the client's name."); (sMode==="existing" ? $("s-csearch") : $("s-name")).focus(); return; }
     const items = sItems.filter(i=>i.description.trim() && i.qty).map(i=>({qty:i.qty, description:i.description.trim(), unit_price:i.unit_price}));
     if(!items.length && !sOpeningTab && !(sEditingId && sales.find(x=>x.id===sEditingId)?.tab_status==="open")){ toast("Add at least one item."); $("s-addprice").focus(); return; }
+    let apTok = null;
+    if(sEditingId){ const old = sales.find(x=>x.id===sEditingId);
+      const val = a=>Math.round((a||[]).reduce((t,i)=>t+Number(i.qty||0)*Number(i.unit_price||0),0)*100)/100;
+      if(old && val(items) < val(old.items) - 0.005){
+        apTok = await askApproval("edit_down", old.id, `Lower ${esc(old.client_name)}'s ${old.is_tab?"tab":"bill"} (${esc(old.sale_no)}) from <b>P ${qm(val(old.items))}</b> to <b>P ${qm(val(items))}</b> before VAT and discount.`);
+        if(!apTok) return; } }
     const btns = ["sSavePaid","sSaveInvoice","sSaveOnly"].map($); btns.forEach(b=>b.disabled=true);
     try{
       const phone = $("s-phone").value.trim()||null, email = $("s-email").value.trim()||null;
@@ -3932,6 +4046,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
       const row = {client_id:sClientId, client_name:name, client_phone:$("s-phone").value.trim()||null, client_email:$("s-email").value.trim()||null,
         sale_date:$("s-date").value||todayISO(), items, vat_rate:Number($("s-vatrate").value||0), notes:$("s-notes").value.trim()||null};
       if(sOpeningTab){ Object.assign(row, {is_tab:true, tab_status:"open", tab_opened_at:new Date().toISOString(), items:[]}); }
+      if(apTok) row.approval_token = apTok;
       const r = sEditingId ? await sb.from("sales").update(row).eq("id", sEditingId).select().single() : await sb.from("sales").insert(row).select().single();
       if(r.error) throw r.error;
       const sale = r.data; sEditingId = sale.id;
@@ -4123,12 +4238,12 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     const b = e.target.closest("[data-tbvoid]"); if(!b || !docSaleId) return;
     const s = sales.find(x=>x.id===docSaleId); if(!s) return; const it = (s.items||[])[+b.dataset.tbvoid]; if(!it) return;
     const n = b.dataset.n==="all" ? Number(it.qty) : 1;
-    if(!confirm(`Remove ${n} × ${it.description} (P ${qm(n*Number(it.unit_price))}) from ${s.client_name}'s tab?\n\nThis is recorded in the rounds log with your name.`)) return;
+    const tok = await askApproval("void", s.id, `Remove <b>${n} × ${esc(it.description)}</b> (P ${qm(n*Number(it.unit_price))}) from ${esc(s.client_name)}'s tab.`); if(!tok) return;
     b.disabled = true;
     const r = await rpcRetry("add_tab_round", {p_sale:s.id, p_items:[{qty:-n, description:it.description, unit_price:Number(it.unit_price)}],
-      p_round_id:(crypto.randomUUID ? crypto.randomUUID() : String(Date.now())+Math.random().toString(36).slice(2))});
+      p_round_id:(crypto.randomUUID ? crypto.randomUUID() : String(Date.now())+Math.random().toString(36).slice(2)), p_approval:tok});
     if(r.error){ b.disabled = false; const m = String(r.error.message||r.error);
-      toast(m.includes("TAB_CLOSED") ? "This tab is closed — use Edit to change it." : isNetErr(m) ? "No connection right now — try again in a moment." : "Couldn't remove: "+m); return; }
+      toast(m.includes("TAB_CLOSED") ? "This tab is closed — use Edit to change it." : isNetErr(m) ? "No connection right now — try again in a moment." : ctlMsg(m) || "Couldn't remove: "+m); return; }
     toast(`Removed ${n} × ${it.description}`); await loadAll(); showSale(s.id, true);
   });
 
@@ -4230,7 +4345,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
       const d = discCalc(Number(s.subtotal), s.discount_req_type, Number(s.discount_req_value));
       const what = s.discount_req_type==="percent" ? `${Math.round(Number(s.discount_req_value)*100)/100}%` : `P ${qm(s.discount_req_value)} (${fmtPct(d.pct)})`;
       $("sDiscPendTxt").innerHTML = `<b>Discount awaiting approval:</b> ${esc(what)} off — about P ${qm(d.amount)}${s.discount_req_by?` · asked by ${esc(s.discount_req_by)}`:""}${s.discount_req_at?` ${esc(tbTime(s.discount_req_at, true))}`:""}. ${isAdmin ? "Approve it to apply it to the bill." : `Discounts above ${DISC_LIMIT}% need a supervisor. Until then the tab can't be closed, invoiced or paid.`}`;
-      $("sDiscApprove").hidden = !isAdmin; $("sDiscCancel").textContent = isAdmin ? "Decline" : "Cancel request";
+      $("sDiscApprove").hidden = !isAdmin; $("sDiscPin").hidden = isAdmin; $("sDiscCancel").textContent = isAdmin ? "Decline" : "Cancel request";
     }
   }
   function sdNote(s){
@@ -4264,6 +4379,12 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
   $("sDiscApprove").onclick = async ()=>{ const s = sales.find(x=>x.id===docSaleId); if(!s) return;
     const r = await sb.rpc("approve_sale_discount", {p_sale:s.id});
     if(r.error){ toast("Couldn't approve: "+r.error.message); return; }
+    toast(`Discount on ${s.sale_no} approved · new bill P ${qm(r.data?.total ?? 0)}`); await loadAll(); showSale(s.id, true); };
+  $("sDiscPin").onclick = async ()=>{ const s = sales.find(x=>x.id===docSaleId); if(!s || s.discount_req_value==null) return;
+    const what = s.discount_req_type==="percent" ? `${fmtPct(Number(s.discount_req_value))}` : `P ${qm(s.discount_req_value)}`;
+    const tok = await askApproval("discount", s.id, `Approve a discount of <b>${esc(what)}</b> on ${esc(s.client_name)}'s ${s.is_tab?"tab":"bill"} (${esc(s.sale_no)})${s.discount_req_by?`, asked for by ${esc(s.discount_req_by)}`:""}.`); if(!tok) return;
+    const r = await sb.rpc("approve_sale_discount", {p_sale:s.id, p_approval:tok});
+    if(r.error){ toast(ctlMsg(r.error.message) || "Couldn't approve: "+r.error.message); return; }
     toast(`Discount on ${s.sale_no} approved · new bill P ${qm(r.data?.total ?? 0)}`); await loadAll(); showSale(s.id, true); };
   $("sDiscCancel").onclick = async ()=>{ const s = sales.find(x=>x.id===docSaleId); if(!s) return;
     if(!confirm(isAdmin ? "Decline this discount request? The bill stays as it is." : "Cancel this discount request?")) return;
@@ -4418,9 +4539,9 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
       (s.invoice_no ? `\n\nInvoice ${s.invoice_no} keeps its number and will show the new total when you close the tab again.` : "") +
       (paid > 0.005 ? `\n\nP ${qm(paid)} has already been paid — the extra drinks will show as a balance still to pay.` : "") +
       (saleTip(s) ? `\n\nThe tip of P ${qm(saleTip(s))} stays as it is; you can change it when you close the tab.` : "");
-    if(!confirm(msg)) return;
-    const r = await sb.from("sales").update({tab_status:"open", tab_closed_at:null}).eq("id", s.id);
-    if(r.error){ toast("Couldn't reopen: "+r.error.message); return; }
+    const tok = await askApproval("reopen", s.id, esc(msg).replace(/\n/g,"<br>")); if(!tok) return;
+    const r = await sb.from("sales").update({tab_status:"open", tab_closed_at:null, approval_token:tok}).eq("id", s.id);
+    if(r.error){ toast(ctlMsg(r.error.message) || "Couldn't reopen: "+r.error.message); return; }
     toast(`Tab ${s.sale_no} reopened — add the new drinks`); await loadAll(); showSale(s.id);
   };
   $("sPayForm").addEventListener("submit", async e=>{
@@ -4436,9 +4557,9 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
   $("sPayList").addEventListener("click", async e=>{
     const rc = e.target.closest("[data-sreceipt]"); if(rc){ showReceipt(rc.dataset.sreceipt); return; }
     const x = e.target.closest("[data-srmpay]"); if(!x) return; const p = payments.find(y=>y.id===x.dataset.srmpay); if(!p) return;
-    if(!confirm(`Remove the P ${qm(Math.abs(Number(p.amount)))} payment${p.receipt_no?` (receipt ${p.receipt_no})`:""}?`)) return;
-    const r = await sb.from("payments").delete().eq("id", p.id);
-    toast(r.error ? "Couldn't remove: "+r.error.message : "Payment removed"); if(!r.error){ await loadAll(); showSale(docSaleId, true); }
+    const tok = await askApproval("remove_payment", p.id, `Remove the <b>P ${qm(Math.abs(Number(p.amount)))}</b> ${esc(p.method||"")} payment of ${nice(p.paid_on,{day:"numeric",month:"short",year:"numeric"})}${p.receipt_no?` (receipt ${esc(p.receipt_no)})`:""}.`); if(!tok) return;
+    const r = await sb.rpc("remove_payment", {p_payment:p.id, p_approval:tok});
+    toast(r.error ? ctlMsg(r.error.message) || "Couldn't remove: "+r.error.message : "Payment removed"); if(!r.error){ await loadAll(); showSale(docSaleId, true); }
   });
 
   // ---- statement of account (deposit paid, balance outstanding) ----
@@ -4631,7 +4752,7 @@ table.rounds{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
     $("navReports").hidden = !isAdmin; $("tileReports").hidden = !isAdmin; if(!isAdmin && location.hash==="#reports") go("home"); else if(isAdmin && location.hash==="#reports") route();
     if(started) return; started = true;
     $("airbnbPanel").hidden = !isAdmin;
-    render(); await loadAll(); if(isAdmin){ loadStaff(); loadFeeds(); } loadStock();
+    render(); await loadAll(); if(isAdmin){ loadStaff(); loadFeeds(); } loadStock(); loadPinStatus();
     channel = sb.channel("bookings-live")
       .on("postgres_changes",{event:"*",schema:"public",table:"bookings"}, scheduleReload)
       .on("postgres_changes",{event:"*",schema:"public",table:"clients"}, scheduleReload)
